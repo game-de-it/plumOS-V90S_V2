@@ -263,6 +263,7 @@ mkdir -p \
     "$out_dir/info" \
     "$out_dir/frontend" \
     "$out_dir/picoarch" \
+    "$out_dir/retroarch" \
     "$out_dir/standalone" \
     "$out_dir/config/retroarch" \
     "$out_dir/config/frontend" \
@@ -406,6 +407,23 @@ if require_or_note_missing "$retroarch_src" "retroarch"; then
     if [ -d "$retroarch_dir/licenses" ]; then
         copy_tree "$retroarch_dir/licenses" "$out_dir/licenses/retroarch"
         record_mapped_tree "$retroarch_dir/licenses" "licenses/retroarch" "retroarch-license" "$retroarch_dir/licenses"
+    fi
+    retroarch_assets_src="$retroarch_dir/plumos/retroarch/assets"
+    if require_or_note_missing "$retroarch_assets_src/pkg" "retroarch:menu-assets"; then
+        retroarch_assets_checksums="$retroarch_dir/retroarch-assets.sha256"
+        if require_or_note_missing "$retroarch_assets_checksums" "retroarch:menu-assets-checksums"; then
+            sha256sum -c "$retroarch_assets_checksums" >/dev/null || {
+                printf 'error: RetroArch menu asset checksum verification failed\n' >&2
+                exit 1
+            }
+            copy_file "$retroarch_assets_checksums" \
+                "$out_dir/licenses/retroarch-assets-checksums.sha256"
+            record_file "licenses/retroarch-assets-checksums.sha256" \
+                "retroarch-assets" "$retroarch_assets_checksums"
+        fi
+        copy_tree "$retroarch_assets_src" "$out_dir/retroarch/assets"
+        record_mapped_tree "$retroarch_assets_src" "retroarch/assets" \
+            "retroarch-assets" "$retroarch_assets_src"
     fi
 fi
 

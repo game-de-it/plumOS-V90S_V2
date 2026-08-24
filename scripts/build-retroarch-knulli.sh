@@ -4,6 +4,9 @@ set -eu
 version="v1.22.2"
 out_dir="${PLUMOS_V90S_RETROARCH_OUT:-output/retroarch-knulli}"
 work_dir="output/build/retroarch-${version}"
+assets_url="https://github.com/libretro/retroarch-assets.git"
+assets_ref="73106363e14e34c08a5854b4cfbc29f184e3b783"
+assets_work_dir="output/build/retroarch-assets-${assets_ref}"
 knulli_src=".cache/knulli-linux"
 pvr_dir=".cache/ge8300-drivers"
 sdl2_powervr_dir="output/sdl2-powervr"
@@ -23,6 +26,9 @@ Options:
   --version TAG          RetroArch tag; default v1.22.2 from KNULLI
   --out-dir PATH        output directory; default output/retroarch-knulli
   --work-dir PATH       source/build directory; default output/build/retroarch-TAG
+  --assets-ref COMMIT   pinned retroarch-assets commit
+  --assets-work-dir PATH
+                        retroarch-assets checkout directory
   --binary-name NAME    installed binary name; default retroarch-knulli
   --compat-out PATH     optional compatibility output symlink path
   --knulli-src PATH     KNULLI source checkout; default .cache/knulli-linux
@@ -53,6 +59,15 @@ while [ "$#" -gt 0 ]; do
             ;;
         --work-dir)
             work_dir="$2"
+            shift 2
+            ;;
+        --assets-ref)
+            assets_ref="$2"
+            assets_work_dir="output/build/retroarch-assets-${assets_ref}"
+            shift 2
+            ;;
+        --assets-work-dir)
+            assets_work_dir="$2"
             shift 2
             ;;
         --binary-name)
@@ -141,6 +156,15 @@ git -C "$work_dir" fetch --tags --quiet origin
 git -C "$work_dir" reset --hard --quiet "$version"
 git -C "$work_dir" clean -fdx --quiet
 
+if [ ! -d "$assets_work_dir/.git" ]; then
+    rm -rf "$assets_work_dir"
+    git clone --filter=blob:none "$assets_url" "$assets_work_dir"
+fi
+git -C "$assets_work_dir" fetch --quiet origin "$assets_ref"
+git -C "$assets_work_dir" checkout --quiet --detach "$assets_ref"
+git -C "$assets_work_dir" reset --hard --quiet "$assets_ref"
+git -C "$assets_work_dir" clean -fdx --quiet
+
 applied_patches_file="$work_dir/.plumos-applied-patches.txt"
 applied_local_patches_file="$work_dir/.plumos-applied-local-patches.txt"
 : > "$applied_patches_file"
@@ -182,6 +206,9 @@ if [ "${PLUMOS_V90S_BUILD_IN_CONTAINER:-0}" = "1" ]; then
             --disable-qt \
             --enable-threads \
             --enable-rgui \
+            --enable-materialui \
+            --enable-ozone \
+            --enable-xmb \
             --enable-sdl2 \
             --disable-sdl \
             --disable-videocore \
@@ -202,6 +229,18 @@ if [ "${PLUMOS_V90S_BUILD_IN_CONTAINER:-0}" = "1" ]; then
             --disable-discord \
             --disable-cdrom \
             --enable-mali_fbdev
+
+        for menu_driver in RGUI MATERIALUI OZONE XMB; do
+            grep -Eq "^HAVE_${menu_driver} = 1$" config.mk || {
+                printf 'error: RetroArch menu driver was not built: %s\n' \
+                    "$menu_driver" >&2
+                exit 1
+            }
+        done
+        grep -Eq '^HAVE_LANGEXTRA = 1$' config.mk || {
+            printf 'error: RetroArch multi-language support was not built\n' >&2
+            exit 1
+        }
 
         make -j"$(nproc)"
         rm -rf .stage
@@ -240,6 +279,9 @@ else
                 --disable-qt \
                 --enable-threads \
                 --enable-rgui \
+                --enable-materialui \
+                --enable-ozone \
+                --enable-xmb \
                 --enable-sdl2 \
                 --disable-sdl \
                 --disable-videocore \
@@ -261,6 +303,18 @@ else
                 --disable-cdrom \
                 --enable-mali_fbdev
 
+            for menu_driver in RGUI MATERIALUI OZONE XMB; do
+                grep -Eq "^HAVE_${menu_driver} = 1$" config.mk || {
+                    printf "error: RetroArch menu driver was not built: %s\\n" \
+                        "$menu_driver" >&2
+                    exit 1
+                }
+            done
+            grep -Eq "^HAVE_LANGEXTRA = 1$" config.mk || {
+                printf "error: RetroArch multi-language support was not built\\n" >&2
+                exit 1
+            }
+
             make -j"$(nproc)"
             rm -rf .stage
             make DESTDIR=/src/.stage install
@@ -272,6 +326,31 @@ mkdir -p "$out_dir/usr/local/bin"
 install -m 0755 "$work_dir/.stage/usr/bin/retroarch" "$out_dir/usr/local/bin/$binary_name"
 mkdir -p "$out_dir/licenses"
 install -m 0644 "$work_dir/COPYING" "$out_dir/licenses/RetroArch-COPYING"
+
+# Graphical menu drivers remain selectable without their media, but XMB and
+# Ozone then render missing icons and RetroArch cannot load the fallback fonts
+# used by localized menu text. Keep the pinned assets immutable in the managed
+# app layer; the user's writable RetroArch configuration only points to them.
+assets_out="$out_dir/plumos/retroarch/assets"
+rm -rf "$assets_out"
+mkdir -p "$assets_out"
+for asset_tree in fonts glui ozone pkg rgui sounds xmb; do
+    [ -d "$assets_work_dir/$asset_tree" ] || {
+        printf 'error: RetroArch assets tree is missing: %s\n' "$asset_tree" >&2
+        exit 1
+    }
+    cp -a "$assets_work_dir/$asset_tree" "$assets_out/"
+done
+install -m 0644 "$assets_work_dir/COPYING" \
+    "$out_dir/licenses/RetroArch-Assets-COPYING"
+install -m 0644 "$assets_work_dir/README.md" \
+    "$out_dir/licenses/RetroArch-Assets-README.md"
+find "$assets_out" \
+    "$out_dir/licenses/RetroArch-Assets-COPYING" \
+    "$out_dir/licenses/RetroArch-Assets-README.md" \
+    -type f | sort | while IFS= read -r asset_file; do
+        sha256sum "$asset_file"
+    done > "$out_dir/retroarch-assets.sha256"
 if [ "$binary_name" != "retroarch-knulli" ]; then
     ln -sfn "$binary_name" "$out_dir/usr/local/bin/retroarch-knulli"
 fi
@@ -324,6 +403,13 @@ local_patches=$([ -s "$applied_local_patches_file" ] && tr '\n' ' ' < "$applied_
 pvr_lib_dir=$pvr_lib_dir
 sdl2_powervr_dir=$sdl2_powervr_dir
 configure=--enable-mali_fbdev --enable-egl --enable-opengles --enable-opengles3 --enable-sdl2 --enable-alsa --disable-x11 --disable-wayland --disable-kms
+menu_drivers=rgui materialui ozone xmb
+multi_language=true
+assets_source=$assets_url
+assets_ref=$assets_ref
+assets_commit=$(git -C "$assets_work_dir" rev-parse HEAD)
+assets_output=plumos/retroarch/assets
+assets_checksums=retroarch-assets.sha256
 binary_name=$binary_name
 compat_binary=retroarch-knulli
 compat_output=$compat_note

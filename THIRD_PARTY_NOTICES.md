@@ -25,7 +25,7 @@ vendor-runtime notice and the build records source inventories and hashes.
 | Component | Upstream or origin | License material in the plumOS build |
 | --- | --- | --- |
 | Vendor runtime | POWKIDDY V90S StockOS/Batocera-derived runtime | `v90s-stockos-vendor-runtime-NOTICE.txt`, vendor manifest, and hashes. |
-| RetroArch | <https://github.com/libretro/RetroArch> | The exact source tree's `COPYING` is staged as `retroarch/RetroArch-COPYING`. |
+| RetroArch and menu assets | <https://github.com/libretro/RetroArch>, <https://github.com/libretro/retroarch-assets> | The exact RetroArch source tree's `COPYING` and the pinned menu-assets `COPYING`/README are staged under `retroarch/`. |
 | libretro cores | Repositories and refs in `docker/plumos-v90s-toolchain/libretro-core-recipes.tsv` | Available upstream `LICENSE`, `COPYING`, copyright, or license-bearing README files are staged under `libretro-cores/`; the core manifest records repository, ref, and commit. |
 | Standalone emulators | PPSSPP, ScummVM, EasyRPG Player, PCSX-ReARMed, Flycast, Mupen64Plus, NXEngine-evo, OpenBOR, and YabaSanshiro upstream projects | Available upstream license texts are staged under `standalone/`; exact sources and outputs are recorded in the standalone manifest. |
 | PicoArch and SDL12 compatibility | <https://github.com/shauninman/picoarch> and SDL compatibility projects | License texts are staged under `picoarch/`. |

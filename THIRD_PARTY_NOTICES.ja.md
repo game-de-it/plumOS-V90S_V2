@@ -25,7 +25,7 @@ plumOSのMIT Licenseの対象にはなりません。バイナリには専用NOT
 | コンポーネント | 取得元 | plumOSビルド内のライセンス資料 |
 | --- | --- | --- |
 | Vendor runtime | POWKIDDY V90S StockOS/Batocera由来 | 専用NOTICE、vendor manifest、ハッシュを同梱します。 |
-| RetroArch | <https://github.com/libretro/RetroArch> | 使用したソースツリーの`COPYING`を`retroarch/RetroArch-COPYING`として収録します。 |
+| RetroArch・メニューアセット | <https://github.com/libretro/RetroArch>、<https://github.com/libretro/retroarch-assets> | 使用したRetroArchソースツリーの`COPYING`と、固定したメニューアセットの`COPYING`・READMEを`retroarch/`へ収録します。 |
 | libretroコア | `docker/plumos-v90s-toolchain/libretro-core-recipes.tsv`記載のrepository/ref | 上流に存在する`LICENSE`、`COPYING`、copyright、ライセンス記載READMEを`libretro-cores/`へ収録し、manifestにrepository/ref/commitを記録します。 |
 | スタンドアローンエミュレータ | PPSSPP、ScummVM、EasyRPG Player、PCSX-ReARMed、Flycast、Mupen64Plus、NXEngine-evo、OpenBOR、YabaSanshiro | 上流のライセンス本文を`standalone/`へ収録し、manifestに取得元と成果物を記録します。 |
 | PicoArch・SDL12互換層 | PicoArchおよびSDL互換プロジェクト | `picoarch/`へライセンス本文を収録します。 |

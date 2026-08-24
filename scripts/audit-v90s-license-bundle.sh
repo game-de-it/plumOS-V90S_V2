@@ -35,6 +35,9 @@ for path in \
     licenses/THIRD_PARTY_NOTICES.ja.md \
     licenses/v90s-stockos-vendor-runtime-NOTICE.txt \
     licenses/retroarch/RetroArch-COPYING \
+    licenses/retroarch/RetroArch-Assets-COPYING \
+    licenses/retroarch/RetroArch-Assets-README.md \
+    licenses/retroarch-assets-checksums.sha256 \
     licenses/retroarch-powervr-manifest.txt \
     licenses/libretro-cores-manifest.txt \
     licenses/standalone-emulators-manifest.txt \

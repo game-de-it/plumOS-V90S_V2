@@ -586,6 +586,21 @@ set_config_path_if_legacy() {
     esac
 }
 
+set_assets_path_if_legacy() {
+    cfg="$1"
+    value="$2"
+    root="${PLUMOS_ROOT:-/mnt/plumos}"
+    current="$(sed -n 's|^assets_directory[[:space:]]*=[[:space:]]*"\(.*\)"[[:space:]]*$|\1|p' "$cfg" 2>/dev/null | tail -n 1)"
+
+    case "$current" in
+        ""|default|nul|"/usr/share/libretro/assets"|\
+        "${root}/config/retroarch/assets"|\
+        "~/.config/retroarch/assets"|"/root/.config/retroarch/assets")
+            set_config_string "$cfg" assets_directory "$value"
+            ;;
+    esac
+}
+
 migrate_v90s_directory_paths() {
     cfg="$1"
     root="${PLUMOS_ROOT:-/mnt/plumos}"
@@ -1004,6 +1019,12 @@ else
     V90S_AUTOCONFIG_DIR="$(dirname "$cfg")/autoconfig"
     log "retroarch-launch: config migration already complete"
 fi
+
+# This repair was added after the original config schema marker shipped.
+# Evaluate only the known legacy asset paths on every launch so existing users
+# receive the managed menu assets without resetting a custom asset directory.
+set_assets_path_if_legacy "$cfg" \
+    "${PLUMOS_ROOT:-/mnt/plumos}/retroarch/assets"
 
 case "$(basename "$core")" in
     parallel_n64_libretro.so|parallel-n64*.so)
