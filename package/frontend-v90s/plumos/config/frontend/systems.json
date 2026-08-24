@@ -461,7 +461,7 @@
         {"name": "PPSSPP", "source": "miyoo", "priority": 20},
         {"name": "psp", "source": "rocknix", "priority": 30}
       ],
-      "extensions": ["iso", "cso", "pbp"],
+      "extensions": ["iso", "cso", "chd", "pbp"],
       "artwork": {
         "lookup": [
           {"root": "sdcard", "path": "Images/psp"}

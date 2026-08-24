@@ -11,6 +11,14 @@ SYSTEMS_JSON = (
 
 
 class FrontendSystemsTests(unittest.TestCase):
+    def test_psp_accepts_all_ppsspp_disc_formats(self):
+        systems = json.loads(SYSTEMS_JSON.read_text())["systems"]
+        psp = next(system for system in systems if system["id"] == "psp")
+
+        self.assertEqual(psp["extensions"], ["iso", "cso", "chd", "pbp"])
+        self.assertEqual(psp["launch_profiles"], ["standalone:ppsspp"])
+        self.assertEqual(psp["default_launch_profile"], "standalone:ppsspp")
+
     def test_nes_exposes_production_core_selection(self):
         systems = json.loads(SYSTEMS_JSON.read_text())["systems"]
         nes = next(system for system in systems if system["id"] == "nes")
