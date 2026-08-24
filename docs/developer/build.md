@@ -16,8 +16,8 @@ personal network configuration, SSH key, or update-signing key. Vendor files
 retain their original terms and are not relicensed under the plumOS MIT
 license.
 
-The checksummed non-emulator 1.0.0 baseline is also tracked under
-`artifacts/release-inputs/v90s-1.0.0/`. It contains the System SquashFS,
+The current checksummed non-emulator 1.0.2 baseline is tracked under
+`artifacts/release-inputs/v90s-1.0.2/`. It contains the System SquashFS,
 frontend, userland, services, applications, PowerVR SDL2 runtime, and the
 minimal KNULLI/GE8300 hardware inputs used by the existing build scripts.
 
@@ -28,7 +28,7 @@ The supported clean-clone entry point is:
 ```sh
 git clone https://github.com/game-de-it/plumOS-V90S_V2.git
 cd plumOS-V90S_V2
-./scripts/docker-build.sh release-image --version 1.0.0
+./scripts/docker-build.sh release-image --version 1.0.2
 ```
 
 After the first full build, pass `--incremental` to check RetroArch, the full
@@ -38,19 +38,19 @@ match. The app layer, boot payloads, SD image, and final verification are never
 skipped.
 
 ```sh
-./scripts/docker-build.sh release-image --version 1.0.0 --incremental
+./scripts/docker-build.sh release-image --version 1.0.2 --incremental
 ```
 
 This command:
 
-1. verifies and materializes the tracked non-emulator 1.0.0 baseline
+1. verifies and materializes the tracked non-emulator 1.0.2 baseline
 2. validates and prepares the tracked vendor runtime
 3. rebuilds only RetroArch, all 118 libretro cores, PicoArch, and standalone
    emulators from their existing pinned recipes
 4. assembles the versioned strict app-layer from the local baseline and rebuilt
    emulator payloads
 5. assembles and verifies
-   `output/images/plumos-v90s-release-1.0.0-vendor-r1.img`
+   `output/images/plumos-v90s-release-1.0.2-vendor-r1.img`
 
 The target stops after the verified image and does not create signed update
 packages. KNULLI and GE8300 are not downloaded by this target; the required

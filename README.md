@@ -64,7 +64,7 @@ Developers use the Docker build entry point:
 From a clean clone, a complete unsigned SD image can be built with:
 
 ```sh
-./scripts/docker-build.sh release-image --version 1.0.0
+./scripts/docker-build.sh release-image --version 1.0.2
 ```
 
 After the first full build, verified emulator outputs can be reused. Only
@@ -72,7 +72,7 @@ components with changed inputs or invalid output checksums are rebuilt;
 the app layer, boot payloads, SD image, and final verification always run.
 
 ```sh
-./scripts/docker-build.sh release-image --version 1.0.0 --incremental
+./scripts/docker-build.sh release-image --version 1.0.2 --incremental
 ```
 
 The clone already contains the checksummed non-emulator release baseline. The

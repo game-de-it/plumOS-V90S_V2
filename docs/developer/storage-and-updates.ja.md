@@ -6,7 +6,7 @@
 | --- | --- | ---: | --- |
 | p1 `PLUMBOOT` | FAT16 | 1024 MiB | boot resourceと固定System A/B SquashFS slot |
 | p2 `BOOT` | raw Android boot image | 64 MiB | 固定vendor kernel、DTB、provisioning initramfs |
-| p3 `PLUMOS_SYS` | ext4 | 1600 MiB seed | 8192 MiBへ拡張。app-layerとLinux状態 |
+| p3 `PLUMOS_SYS` | ext4 | 1664 MiB seed | 8192 MiBへ拡張。app-layerとLinux状態 |
 | p4 `PLUMOS` | FAT32 | seedには存在しない | 初回起動でSD card末尾まで作成 |
 
 imageはGPT partitionより前のvendor必須raw boot dataも維持します。p1は通常

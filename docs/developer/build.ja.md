@@ -15,8 +15,8 @@ sanitize・checksum済みの`v90s-stockos-r1` vendor入力は
 個人network設定、SSH鍵、update署名鍵は含みません。vendor fileには元の条件が残り、
 plumOSのMIT Licenseへ変更されません。
 
-checksum済みの非エミュレータ1.0.0 baselineも
-`artifacts/release-inputs/v90s-1.0.0/`で追跡します。System SquashFS、frontend、
+現在のchecksum済み非エミュレータ1.0.2 baselineは
+`artifacts/release-inputs/v90s-1.0.2/`で追跡します。System SquashFS、frontend、
 userland、service、Apps、PowerVR SDL2 runtime、既存build scriptが必要とする最小限の
 KNULLI・GE8300 hardware入力を含みます。
 
@@ -27,7 +27,7 @@ KNULLI・GE8300 hardware入力を含みます。
 ```sh
 git clone https://github.com/game-de-it/plumOS-V90S_V2.git
 cd plumOS-V90S_V2
-./scripts/docker-build.sh release-image --version 1.0.0
+./scripts/docker-build.sh release-image --version 1.0.2
 ```
 
 初回以降は`--incremental`を指定できます。RetroArch、全libretroコア、
@@ -36,17 +36,17 @@ PicoArch、スタンドアロンエミュレータをコンポーネント別に
 します。app-layer、boot payload、SDイメージと最終検証は省略しません。
 
 ```sh
-./scripts/docker-build.sh release-image --version 1.0.0 --incremental
+./scripts/docker-build.sh release-image --version 1.0.2 --incremental
 ```
 
 このcommandは次を実行します。
 
-1. 追跡済み非エミュレータ1.0.0 baselineをchecksum検査して展開
+1. 追跡済み非エミュレータ1.0.2 baselineをchecksum検査して展開
 2. 追跡済みvendor runtimeをchecksum検査して準備
 3. RetroArch、118 libretro core、PicoArch、standalone emulatorだけを既存の
    固定recipeから再build
 4. ローカルbaselineと再buildしたemulator payloadからversion付きstrict app-layerを生成
-5. `output/images/plumos-v90s-release-1.0.0-vendor-r1.img`を組み立てて検証
+5. `output/images/plumos-v90s-release-1.0.2-vendor-r1.img`を組み立てて検証
 
 署名付きupdate packageを作らずimage検証後に終了するため、非公開release署名鍵は
 不要です。このtargetはKNULLI・GE8300をdownloadせず、必要なlocal subsetをcloneから

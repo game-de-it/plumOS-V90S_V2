@@ -262,7 +262,7 @@ StockOS-compatible layout:
 raw boot area                  vendor-compatible boot0 and boot_package offsets
 p1 PLUMBOOT    FAT16  1024 MiB       boot assets and A/B system SquashFS
 p2 BOOT        raw      64 MiB       fixed kernel, DTB, and plumOS initramfs
-p3 PLUMOS_SYS  ext4   1600 MiB seed  expand to 8192 MiB on first boot
+p3 PLUMOS_SYS  ext4   1664 MiB seed  expand to 8192 MiB on first boot
 p4 PLUMOS      FAT32  not in seed    create through the final usable SD sector
 ```
 

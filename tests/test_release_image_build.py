@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ROOT / "artifacts/vendor/v90s-stockos-r1"
-LOCAL_BASELINE = ROOT / "artifacts/release-inputs/v90s-1.0.0"
+LOCAL_BASELINE = ROOT / "artifacts/release-inputs/v90s-1.0.2"
 
 
 class ReleaseImageBuildTests(unittest.TestCase):
@@ -78,7 +78,7 @@ class ReleaseImageBuildTests(unittest.TestCase):
     def test_local_baseline_checksum_manifest(self) -> None:
         self.assertEqual(
             (LOCAL_BASELINE / "VERSION").read_text(encoding="ascii").strip(),
-            "1.0.0",
+            "1.0.2",
         )
         entries = []
         for line in (LOCAL_BASELINE / "SHA256SUMS").read_text(
@@ -139,6 +139,15 @@ class ReleaseImageBuildTests(unittest.TestCase):
             "/sys/class/backlight/sunxi_backlight/brightness",
             script,
         )
+
+    def test_preflight_accepts_network_and_realtek_storage_uevents(self) -> None:
+        preflight = (ROOT / "scripts/preflight-v90s-four-partition-image.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('case "${SUBSYSTEM:-}" in', preflight)
+        self.assertIn("grep -Fq '  net)'", preflight)
+        self.assertIn("grep -Fq '  usb)'", preflight)
+        self.assertIn("grep -Fq '0bda/1a2b/*'", preflight)
 
 
 if __name__ == "__main__":

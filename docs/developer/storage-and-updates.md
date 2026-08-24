@@ -6,7 +6,7 @@
 | --- | --- | ---: | --- |
 | p1 `PLUMBOOT` | FAT16 | 1024 MiB | boot resources and fixed System A/B SquashFS slots |
 | p2 `BOOT` | raw Android boot image | 64 MiB | fixed vendor kernel, DTB, provisioning initramfs |
-| p3 `PLUMOS_SYS` | ext4 | 1600 MiB seed | expanded to 8192 MiB; app-layer and Linux state |
+| p3 `PLUMOS_SYS` | ext4 | 1664 MiB seed | expanded to 8192 MiB; app-layer and Linux state |
 | p4 `PLUMOS` | FAT32 | absent in seed | created at first boot through the SD-card end |
 
 The image also preserves vendor-required raw boot data before the GPT
