@@ -5,7 +5,14 @@ PLUMOS_ROOT="${PLUMOS_ROOT:-/mnt/plumos}"
 PATH="$PLUMOS_ROOT/bin:$PLUMOS_ROOT/gnu/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
 export PATH
 
-ROOTFS_POWER_ACTION="${PLUMOS_POWER_ACTION_ROOTFS_HELPER:-/usr/sbin/plumos-power-action}"
+APP_POWER_ACTION="$PLUMOS_ROOT/bin/plumos-power-action-v90s"
+if [ -n "${PLUMOS_POWER_ACTION_ROOTFS_HELPER:-}" ]; then
+  ROOTFS_POWER_ACTION="$PLUMOS_POWER_ACTION_ROOTFS_HELPER"
+elif [ -x "$APP_POWER_ACTION" ]; then
+  ROOTFS_POWER_ACTION="$APP_POWER_ACTION"
+else
+  ROOTFS_POWER_ACTION=/usr/sbin/plumos-power-action
+fi
 LOG_DIR="${PLUMOS_ROOT}/Logs"
 LOG_FILE="${PLUMOS_POWER_ACTION_LOG:-${LOG_DIR}/power-action.log}"
 LOCK_DIR="${PLUMOS_POWER_ACTION_LOCK:-/run/plumos/safe-shutdown.lock}"
@@ -453,7 +460,8 @@ reboot_action() {
     return 0
   fi
   quiesce_app_layer_for_final_action
-  trigger_sysrq b reboot ||
+  run_final_command busybox reboot -f ||
+    trigger_sysrq b reboot ||
     {
       log "reboot: failed_all_backends"
       echo "result=reboot_failed"

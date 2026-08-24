@@ -178,6 +178,7 @@ class V90SUpdateTest(unittest.TestCase):
 
     def test_interrupted_runtime_journal_restores_old_and_removes_new_files(self) -> None:
         self.seed_runtime("runtime-1", "one\n")
+        (self.live / "bin/not-started").write_text("untouched\n", encoding="ascii")
         backup = self.live / "backups/update-previous/files/bin/tool"
         backup.parent.mkdir(parents=True)
         os.replace(self.live / "bin/tool", backup)
@@ -201,6 +202,11 @@ class V90SUpdateTest(unittest.TestCase):
                         "install_requested": True,
                         "installed": False,
                     },
+                    {
+                        "path": "bin/not-started",
+                        "existed": True,
+                        "install_requested": True,
+                    },
                 ],
             }),
             encoding="utf-8",
@@ -210,8 +216,83 @@ class V90SUpdateTest(unittest.TestCase):
 
         self.assertEqual((self.live / "bin/tool").read_text(), "one\n")
         self.assertFalse((self.live / "bin/new-tool").exists())
+        self.assertEqual((self.live / "bin/not-started").read_text(), "untouched\n")
         result = json.loads((state / "last-result.json").read_text())
         self.assertEqual(result["result"], "rolled_back")
+
+    def test_runtime_journal_writes_do_not_scale_with_payload_file_count(self) -> None:
+        self.seed_runtime("runtime-1", "one\n")
+        source = self.runtime_source("runtime-2", "two\n")
+        for index in range(200):
+            (source / f"bin/asset-{index:03d}").write_text(
+                f"asset-{index}\n", encoding="ascii"
+            )
+        package = self.build_runtime(source, "runtime-2", "runtime-1")
+        updater = load_updater_module()
+        with mock.patch.multiple(
+            updater,
+            PLUMOS_ROOT=self.live,
+            USER_ROOT=self.user,
+            STATE_ROOT=self.live / "update-state",
+            STAGING_ROOT=self.live / "updates/staging",
+            BACKUP_ROOT=self.live / "backups/update-previous",
+            REQUEST_FILE=self.live / "update-state/request.json",
+            JOURNAL_FILE=self.live / "update-state/runtime-transaction.json",
+            RUNTIME_PENDING=self.live / "update-state/runtime-pending.json",
+            LAST_RESULT=self.live / "update-state/last-result.json",
+            PUBLIC_KEY=self.public_key,
+        ), mock.patch.object(updater, "show_progress"), mock.patch.object(
+            updater, "journal_write", wraps=updater.journal_write
+        ) as journal_write:
+            manifest, _, _ = updater.load_package(package)
+            updater.apply_runtime(package, manifest)
+
+        self.assertGreater(len(manifest["files"]), 200)
+        self.assertEqual(journal_write.call_count, 2)
+
+    def test_inspect_mismatch_is_read_only_and_does_not_replace_frontend_frame(self) -> None:
+        self.seed_runtime("runtime-1", "one\n")
+        package = self.build_runtime(
+            self.runtime_source("runtime-2", "two\n"),
+            "runtime-2",
+            "runtime-1",
+        )
+        (self.live / "VERSION").write_text("runtime-2\n", encoding="ascii")
+        state = self.live / "update-state"
+        state.mkdir(parents=True)
+        last_result = state / "last-result.json"
+        last_result.write_text(
+            '{"result":"runtime_healthy","version":"runtime-2"}\n',
+            encoding="ascii",
+        )
+        progress = self.root / "progress"
+        progress.mkdir()
+        (progress / "update_error.raw").write_bytes(b"UPDATE ERROR")
+        framebuffer = self.root / "fb0"
+        framebuffer.write_bytes(b"FRONTEND")
+        env = {
+            **self.env,
+            "PLUMOS_UPDATE_PROGRESS": "1",
+            "PLUMOS_UPDATE_PROGRESS_ROOT": str(progress),
+            "PLUMOS_UPDATE_FRAMEBUFFER": str(framebuffer),
+        }
+
+        result = subprocess.run(
+            [str(UPDATER), "inspect", str(package)],
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("source version mismatch", result.stderr)
+        self.assertEqual(
+            json.loads(last_result.read_text(encoding="utf-8")),
+            {"result": "runtime_healthy", "version": "runtime-2"},
+        )
+        self.assertEqual(framebuffer.read_bytes(), b"FRONTEND")
 
     def test_vendor_vfat_fsync_fallback_is_narrow(self) -> None:
         updater = load_updater_module()

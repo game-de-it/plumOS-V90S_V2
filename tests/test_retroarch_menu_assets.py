@@ -17,7 +17,7 @@ FACTORY_CONFIG = (
     / "package/frontend-v90s/plumos/factory-defaults/ra/config/retroarch/retroarch-v90s.cfg"
 )
 LICENSE_AUDIT = ROOT / "scripts/audit-v90s-license-bundle.sh"
-MANAGED_ASSETS = "/mnt/plumos/retroarch/assets"
+MANAGED_ASSETS = "/run/plumos/retroarch-assets"
 
 
 class RetroArchMenuAssetsTests(unittest.TestCase):
@@ -56,6 +56,11 @@ class RetroArchMenuAssetsTests(unittest.TestCase):
     def test_factory_and_app_layer_use_managed_assets(self) -> None:
         self.assertIn(f'assets_directory = "{MANAGED_ASSETS}"', self.factory)
         self.assertIn('retroarch_assets_src="$retroarch_dir/plumos/retroarch/assets"', self.app_layer)
+        self.assertIn('"$out_dir/share/retroarch/retroarch-assets.squashfs"', self.app_layer)
+        self.assertIn('"share/retroarch/retroarch-assets.squashfs"', self.app_layer)
+        self.assertIn("mksquashfs", self.app_layer)
+        self.assertNotIn('record_mapped_tree "$retroarch_assets_src"', self.app_layer)
+        self.assertNotIn('    "$out_dir/retroarch" \\\n', self.app_layer)
         self.assertIn('"retroarch-assets"', self.app_layer)
         self.assertIn('sha256sum -c "$retroarch_assets_checksums"', self.app_layer)
         self.assertIn("licenses/retroarch/RetroArch-Assets-COPYING", LICENSE_AUDIT.read_text())
@@ -63,7 +68,7 @@ class RetroArchMenuAssetsTests(unittest.TestCase):
     def test_assets_migration_runs_after_existing_schema_gate(self) -> None:
         migration_call = self.launcher.index(
             'set_assets_path_if_legacy "$cfg" \\\n'
-            '    "${PLUMOS_ROOT:-/mnt/plumos}/retroarch/assets"'
+            '    "$RETROARCH_ASSETS_MOUNT"'
         )
         existing_schema_branch = self.launcher.index(
             'log "retroarch-launch: config migration already complete"'
@@ -93,7 +98,7 @@ class RetroArchMenuAssetsTests(unittest.TestCase):
             harness.write_text(
                 "#!/bin/sh\nset -eu\n"
                 + functions
-                + '\nset_assets_path_if_legacy "$1" "/mnt/plumos/retroarch/assets"\n'
+                + f'\nset_assets_path_if_legacy "$1" "{MANAGED_ASSETS}"\n'
             )
             result = subprocess.run(
                 ["/bin/sh", str(harness), str(config)],
@@ -116,6 +121,18 @@ class RetroArchMenuAssetsTests(unittest.TestCase):
     def test_previous_empty_managed_path_is_migrated(self) -> None:
         migrated = self.run_assets_migration(
             'assets_directory = "/mnt/plumos/config/retroarch/assets"\n'
+        )
+        self.assertEqual(migrated, f'assets_directory = "{MANAGED_ASSETS}"\n')
+
+    def test_previous_unmanaged_app_layer_path_is_migrated(self) -> None:
+        migrated = self.run_assets_migration(
+            'assets_directory = "/mnt/plumos/retroarch/assets"\n'
+        )
+        self.assertEqual(migrated, f'assets_directory = "{MANAGED_ASSETS}"\n')
+
+    def test_previous_share_asset_tree_is_migrated(self) -> None:
+        migrated = self.run_assets_migration(
+            'assets_directory = "/mnt/plumos/share/retroarch/assets"\n'
         )
         self.assertEqual(migrated, f'assets_directory = "{MANAGED_ASSETS}"\n')
 

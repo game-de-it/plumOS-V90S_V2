@@ -92,9 +92,16 @@ request under p3, and enters the safe reboot path.
 
 The updater runs from System SquashFS before FE and normal network writers.
 Runtime packages use staging, a write-ahead rollback journal, atomic renames,
-and renderer-ready health confirmation. System packages write and read back the
-inactive p1 slot, commit pending-slot state, and boot it once. Missing health
-proof causes rollback on the next boot.
+and renderer-ready health confirmation. The complete rollback plan is written
+once before mutation; per-file progress is recovered from atomic live/backup
+placement rather than by rewriting the growing journal for every payload file.
+System packages write and read back the inactive p1 slot, commit pending-slot
+state, and boot it once. Missing health proof causes rollback on the next boot.
+
+After clean unmount, the normal V90S reboot route is `busybox reboot -f`;
+emergency SysRq is fallback-only. The v1.0.1 to v1.0.2 Runtime Update performs
+one additional orderly compatibility restart after frontend health is proven.
+Keep power connected until the final frontend appears.
 
 Exactly one Runtime backup and two fixed System slots are retained. Stale
 updater staging is removed. Archives in p4 remain user-managed.

@@ -189,6 +189,10 @@ if [ -x "$PLUMOS_ROOT/bin/plumos-wifi-recovery" ]; then
   }
 fi
 
+if [ -x "$PLUMOS_ROOT/bin/plumos-post-update-reboot" ]; then
+  "$PLUMOS_ROOT/bin/plumos-post-update-reboot" >> "$log" 2>&1 &
+fi
+
 exec "$PLUMOS_ROOT/bin/plumos-controller-ui-v90s" >> "$log" 2>&1
 EOF
       ;;

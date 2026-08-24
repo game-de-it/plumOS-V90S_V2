@@ -29,6 +29,9 @@ RETROARCH_WATCHDOG_PID=
 LOG_MIRROR_PID=
 RETROARCH_APPEND_CONFIG=
 AUDIO_OUTPUT_HELPER="${PLUMOS_AUDIO_OUTPUT_HELPER:-${PLUMOS_ROOT:-/mnt/plumos}/bin/plumos-audio-output}"
+RETROARCH_ASSETS_IMAGE="${PLUMOS_RETROARCH_ASSETS_IMAGE:-${PLUMOS_ROOT:-/mnt/plumos}/share/retroarch/retroarch-assets.squashfs}"
+RETROARCH_ASSETS_MOUNT="${PLUMOS_RETROARCH_ASSETS_MOUNT:-$RUNTIME_ROOT/retroarch-assets}"
+RETROARCH_ASSETS_LOOP="${PLUMOS_RETROARCH_ASSETS_LOOP:-/dev/loop1}"
 
 if [ -r "$ROUTE_CONFIG" ]; then
     . "$ROUTE_CONFIG"
@@ -65,6 +68,58 @@ log() {
        { [ "$log_count" -lt 30 ] || [ $((log_count % 10)) -eq 0 ]; }; then
         sync 2>/dev/null || true
     fi
+}
+
+retroarch_assets_mounted() {
+    awk -v target="$RETROARCH_ASSETS_MOUNT" \
+        '$2 == target && $3 == "squashfs" { found = 1 } END { exit !found }' \
+        /proc/mounts 2>/dev/null
+}
+
+prepare_retroarch_assets() {
+    [ -f "$RETROARCH_ASSETS_IMAGE" ] || {
+        log "retroarch-launch: asset image missing: $RETROARCH_ASSETS_IMAGE"
+        return 1
+    }
+    mkdir -p "$RETROARCH_ASSETS_MOUNT" 2>/dev/null || {
+        log "retroarch-launch: cannot create asset mount: $RETROARCH_ASSETS_MOUNT"
+        return 1
+    }
+    if retroarch_assets_mounted; then
+        log "retroarch-launch: asset image already mounted: $RETROARCH_ASSETS_MOUNT"
+        return 0
+    fi
+    if [ ! -b "$RETROARCH_ASSETS_LOOP" ]; then
+        minor="${RETROARCH_ASSETS_LOOP##*loop}"
+        case "$minor" in
+            ''|*[!0-9]*)
+                log "retroarch-launch: invalid asset loop device: $RETROARCH_ASSETS_LOOP"
+                return 1
+                ;;
+        esac
+        mknod "$RETROARCH_ASSETS_LOOP" b 7 "$minor" 2>/dev/null || {
+            log "retroarch-launch: cannot create asset loop device: $RETROARCH_ASSETS_LOOP"
+            return 1
+        }
+    fi
+    losetup -d "$RETROARCH_ASSETS_LOOP" >/dev/null 2>&1 || true
+    if ! losetup "$RETROARCH_ASSETS_LOOP" "$RETROARCH_ASSETS_IMAGE" >> "$LAUNCH_LOG" 2>&1; then
+        log "retroarch-launch: cannot attach asset image to $RETROARCH_ASSETS_LOOP"
+        return 1
+    fi
+    if ! mount -t squashfs -o ro "$RETROARCH_ASSETS_LOOP" \
+        "$RETROARCH_ASSETS_MOUNT" >> "$LAUNCH_LOG" 2>&1; then
+        losetup -d "$RETROARCH_ASSETS_LOOP" >/dev/null 2>&1 || true
+        log "retroarch-launch: cannot mount asset image: $RETROARCH_ASSETS_IMAGE"
+        return 1
+    fi
+    retroarch_assets_mounted || {
+        umount "$RETROARCH_ASSETS_MOUNT" >/dev/null 2>&1 || true
+        losetup -d "$RETROARCH_ASSETS_LOOP" >/dev/null 2>&1 || true
+        log "retroarch-launch: asset mount did not become active"
+        return 1
+    }
+    log "retroarch-launch: mounted asset image at $RETROARCH_ASSETS_MOUNT"
 }
 
 read_pidfile() {
@@ -594,7 +649,8 @@ set_assets_path_if_legacy() {
 
     case "$current" in
         ""|default|nul|"/usr/share/libretro/assets"|\
-        "${root}/config/retroarch/assets"|\
+        "${root}/config/retroarch/assets"|"${root}/retroarch/assets"|\
+        "${root}/share/retroarch/assets"|\
         "~/.config/retroarch/assets"|"/root/.config/retroarch/assets")
             set_config_string "$cfg" assets_directory "$value"
             ;;
@@ -829,6 +885,10 @@ log "retroarch-launch: diagnostics=$DIAGNOSTICS sync_logs=$SYNC_LOGS"
 log "retroarch-launch: external_config=${RETROARCH_CONFIG_SRC:-none}"
 log "retroarch-launch: start_mode=${PLUMOS_V90S_RETROARCH_START_MODE:-content}"
 log "retroarch-launch: run_dir=$RUN_DIR"
+if ! prepare_retroarch_assets; then
+    mirror_logs
+    exit 49
+fi
 if [ "$DIAGNOSTICS" = "1" ]; then
     log "retroarch-launch: route_config=$ROUTE_CONFIG present=$([ -r "$ROUTE_CONFIG" ] && printf yes || printf no)"
     log "retroarch-launch: uname=$(uname -a 2>/dev/null || true)"
@@ -1024,7 +1084,7 @@ fi
 # Evaluate only the known legacy asset paths on every launch so existing users
 # receive the managed menu assets without resetting a custom asset directory.
 set_assets_path_if_legacy "$cfg" \
-    "${PLUMOS_ROOT:-/mnt/plumos}/retroarch/assets"
+    "$RETROARCH_ASSETS_MOUNT"
 
 case "$(basename "$core")" in
     parallel_n64_libretro.so|parallel-n64*.so)

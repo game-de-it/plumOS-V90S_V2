@@ -17,6 +17,8 @@ and FE recovery.
 
 Start with these records:
 
+- [Release 1.0.2 preparation](../validation/2026-08-24-v90s-release-1.0.2-preparation.md)
+- [RetroArch menu assets and localization](../validation/2026-08-24-v90s-retroarch-menu-assets-localization.md)
 - [Release 1.0.1 preparation](../validation/2026-07-31-v90s-release-1.0.1-preparation.md)
 - [Release 1.0.1 publication](../validation/2026-07-31-v90s-release-1.0.1-publication.md)
 - [RTL8811CU driver-disk mode switch](../validation/2026-07-31-v90s-rtl8811cu-mode-switch.md)

@@ -1128,6 +1128,13 @@ Build plumOS V90S as a V90S-specific distribution:
 - [x] Do not validate physical power interruption during Runtime replacement.
   Write-ahead journal recovery is covered by host tests and intentionally
   corrupting user media is outside the release test plan.
+- [x] Bound Runtime journal writes independently of payload file count by
+  persisting the complete rollback plan once and deriving progress from atomic
+  live/backup placement. Package RetroArch's 6,999 menu assets as one immutable
+  SquashFS rather than thousands of update operations.
+- [x] Replace primary SysRq reboot with the normal kernel restart path after
+  clean unmount, keep SysRq as fallback only, and provide a one-shot orderly
+  compatibility restart for v1.0.1 to v1.0.2 updates.
 
 - [x] Generate and fully verify the complete four-partition seed image under
   `output/images/`.

@@ -166,6 +166,8 @@ grep -Fq 'unmount_if_mounted "$PLUMOS_USER_ROOT"' "$tmp_dir/system-power-action"
     fail "system power action does not unmount p4"
 grep -Fq 'prepare_sysrq_final_action' "$tmp_dir/system-power-action" ||
     fail "system power action does not sync and remount filesystems read-only"
+grep -Fq 'trigger_orderly_reboot || trigger_sysrq b reboot' "$tmp_dir/system-power-action" ||
+    fail "system power action does not prefer orderly reboot before SysRq fallback"
 grep -Fq 'record_clean_shutdown' "$tmp_dir/system-power-action" ||
     fail "system power action does not record a clean shutdown"
 grep -Fq 'update-state/system-active' "$tmp_dir/system-power-action" ||

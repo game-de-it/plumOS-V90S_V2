@@ -97,8 +97,9 @@ transaction:
 3. Verify every staged payload file.
 4. Reject persistent/user-owned paths.
 5. Reserve enough ext4 space for staging and rollback.
-6. Acquire the global update lock and commit each rollback-journal entry before
-   moving a replaced or deleted managed file into the transaction backup.
+6. Acquire the global update lock and durably write the complete rollback plan
+   once before moving any replaced or deleted managed file into the transaction
+   backup.
 7. Atomically rename its staged replacement into the live flat path.
 8. Flush each file and affected parent directory.
 9. Commit `VERSION`, `manifest.json`, and `checksums.sha256` last.
@@ -106,7 +107,11 @@ transaction:
 11. Mark the update healthy only after the frontend writes its renderer-ready
     proof.
 
-An interrupted transaction is rolled back before the next frontend start.
+The journal is not rewritten after every file. Rollback determines which
+operations reached the live tree from the atomic target/backup layout. This
+keeps journal traffic bounded instead of repeatedly rewriting a growing JSON
+file for packages containing many small files. An interrupted transaction is
+rolled back before the next frontend start.
 The same non-blocking lock protects request registration, boot-time apply, and
 frontend health confirmation, so two updater processes cannot mutate state at
 the same time.
@@ -119,6 +124,18 @@ frontend code, factory defaults, and static launch metadata. They must not
 replace active settings, saves, states, logs, ROM/BIOS content, user artwork,
 Pyxel environments, credentials, SSH keys, or PortMaster-installed content.
 Configuration changes use versioned idempotent migrations against known keys.
+
+After p3 and p4 have been cleanly quiesced and unmounted, reboot uses the
+normal kernel restart path (`busybox reboot -f`). Emergency SysRq `b` is only a
+fallback if that orderly restart returns or fails. Using SysRq as the primary
+V90S reboot path can skip display-controller reset and leave the physical LCD
+backlight off after a warm reboot.
+
+Runtime v1.0.2 contains one exact compatibility bridge for updates from
+v1.0.1. After the renderer-ready proof marks that transaction healthy, it
+performs one additional orderly reboot and records a persistent one-shot
+marker. It does not run for a fresh v1.0.2 image, another source version, a
+pending or failed transaction, or after the marker exists.
 
 ## System SquashFS Update
 
@@ -171,6 +188,10 @@ existing safe reboot flow. The rootfs command `plumos-system-update scan`
 provides the complete compatible/invalid package inventory for diagnostics;
 the initial frontend implementation intentionally keeps the normal flow to one
 action rather than exposing package internals to users.
+The read-only `scan` and `inspect` commands never replace the persistent update
+result or draw an error frame when a candidate is incompatible. Only a failed
+mutating request, application, or health operation publishes update-failure
+state.
 The following boot displays dedicated verifying, installing, finalizing,
 rollback, or failure progress frames. Updates always complete through a reboot;
 the frontend must not replace running files itself.

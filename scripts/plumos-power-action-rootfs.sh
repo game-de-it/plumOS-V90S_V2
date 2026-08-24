@@ -21,6 +21,7 @@ WAKEUP_SEC="${PLUMOS_POWER_ACTION_SLEEP_WAKEUP_SEC:-${PLUMOS_SAFE_SLEEP_WAKEUP_S
 WAIT_SEC="${PLUMOS_POWER_ACTION_WAIT_SEC:-${PLUMOS_SAFE_SHUTDOWN_WAIT_SEC:-1}}"
 FINAL_UNMOUNT="${PLUMOS_POWER_ACTION_FINAL_UNMOUNT:-${PLUMOS_SAFE_SHUTDOWN_FINAL_UNMOUNT:-1}}"
 MIRROR_LOG="${PLUMOS_POWER_ACTION_MIRROR_LOG:-1}"
+REBOOT_BIN="${PLUMOS_POWER_ACTION_REBOOT_BIN:-/bin/busybox}"
 QUIESCE_CLEAN=0
 CLEAN_MARKERS_RECORDED=0
 ADB_RESUME_REQUIRED=0
@@ -578,6 +579,18 @@ trigger_sysrq() {
   return 1
 }
 
+trigger_orderly_reboot() {
+  if [ ! -x "$REBOOT_BIN" ]; then
+    log "reboot: orderly backend unavailable path=$REBOOT_BIN"
+    return 1
+  fi
+  log "reboot: trigger orderly backend=$REBOOT_BIN reboot -f"
+  "$REBOOT_BIN" reboot -f
+  rc=$?
+  log "reboot: orderly backend returned rc=$rc"
+  return 1
+}
+
 sleep_action() {
   capture_adb_sleep_state
   safe_sync
@@ -615,7 +628,19 @@ reboot_action() {
   fi
   unmount_persistent_storage_for_final_action
   prepare_sysrq_final_action
-  trigger_sysrq b reboot
+  case "$POWER_BACKEND" in
+    sysrq)
+      trigger_sysrq b reboot
+      ;;
+    none)
+      log "reboot: backend=none"
+      echo "result=reboot_backend_none"
+      return 1
+      ;;
+    *)
+      trigger_orderly_reboot || trigger_sysrq b reboot
+      ;;
+  esac
 }
 
 shutdown_action() {

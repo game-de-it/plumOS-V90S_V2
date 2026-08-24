@@ -87,8 +87,14 @@ FEは`システム設定 -> システムアップデート`からinboxをscanし
 
 updaterはFEと通常network writerより前にSystem SquashFSから動きます。Runtime packageは
 staging、write-ahead rollback journal、atomic rename、renderer-ready health confirmationを
-使います。System packageは未使用p1 slotへ書いて全体をreadbackし、pending slotをcommitして
-1回だけ起動します。health proofがなければ次回bootでrollbackします。
+使います。変更前にrollback plan全体をjournalへ1回だけ永続化し、fileごとの進捗はlive/backupの
+atomicな配置から復元します。payload fileごとに増大するjournalを書き直しません。System packageは
+未使用p1 slotへ書いて全体をreadbackし、pending slotをcommitして1回だけ起動します。
+health proofがなければ次回bootでrollbackします。
+
+clean unmount後のV90S通常再起動は`busybox reboot -f`を使い、緊急SysRqはfallbackだけにします。
+v1.0.1からv1.0.2へのRuntime Updateでは、frontend health確認後に互換性のため正常再起動を
+もう1回だけ自動実行します。最後のFEが表示されるまで電源を接続したままにしてください。
 
 Runtime backupは1つ、Systemは固定2 slotだけを保持します。古いupdater stagingは削除します。
 p4のarchiveはuser管理のままです。

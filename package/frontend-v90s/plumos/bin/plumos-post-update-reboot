@@ -1,0 +1,123 @@
+#!/bin/sh
+set -u
+
+PLUMOS_ROOT="${PLUMOS_ROOT:-/mnt/plumos}"
+PLUMOS_RUNTIME_ROOT="${PLUMOS_RUNTIME_ROOT:-/run/plumos}"
+STATE_ROOT="${PLUMOS_POST_UPDATE_STATE_ROOT:-$PLUMOS_ROOT/update-state}"
+CONFIG_FILE="${PLUMOS_POST_UPDATE_CONFIG:-$PLUMOS_ROOT/share/update/post-update-orderly-reboot.conf}"
+SAFE_SHUTDOWN="${PLUMOS_POST_UPDATE_SAFE_SHUTDOWN:-$PLUMOS_ROOT/bin/plumos-safe-shutdown}"
+PYTHON_BIN="${PLUMOS_POST_UPDATE_PYTHON:-/usr/bin/python3}"
+WAIT_SECONDS="${PLUMOS_POST_UPDATE_WAIT_SECONDS:-90}"
+POLL_SECONDS="${PLUMOS_POST_UPDATE_POLL_SECONDS:-1}"
+LOG_FILE="${PLUMOS_POST_UPDATE_LOG:-$PLUMOS_ROOT/Logs/post-update-reboot.log}"
+LOCK_DIR="${PLUMOS_POST_UPDATE_LOCK:-$PLUMOS_RUNTIME_ROOT/post-update-reboot.lock}"
+
+log() {
+  mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+  printf '%s %s\n' \
+    "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo unknown-time)" \
+    "$*" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+read_config_value() {
+  key="$1"
+  awk -F= -v wanted="$key" \
+    '$1 == wanted { print substr($0, index($0, "=") + 1); exit }' \
+    "$CONFIG_FILE" 2>/dev/null
+}
+
+is_non_negative_int() {
+  case "$1" in
+    ""|*[!0-9]*) return 1 ;;
+  esac
+  return 0
+}
+
+[ -f "$CONFIG_FILE" ] || exit 0
+[ -x "$SAFE_SHUTDOWN" ] || {
+  log "skip reason=safe-shutdown-missing path=$SAFE_SHUTDOWN"
+  exit 0
+}
+[ -x "$PYTHON_BIN" ] || {
+  log "skip reason=python-missing path=$PYTHON_BIN"
+  exit 0
+}
+is_non_negative_int "$WAIT_SECONDS" || exit 2
+is_non_negative_int "$POLL_SECONDS" || exit 2
+if [ "$WAIT_SECONDS" -gt 0 ] && [ "$POLL_SECONDS" -eq 0 ]; then
+  exit 2
+fi
+
+SOURCE_VERSION="$(read_config_value source_version)"
+TARGET_VERSION="$(read_config_value target_version)"
+case "$SOURCE_VERSION:$TARGET_VERSION" in
+  1.0.1:1.0.2) ;;
+  *)
+    log "skip reason=unsupported-config source=$SOURCE_VERSION target=$TARGET_VERSION"
+    exit 0
+    ;;
+esac
+
+CURRENT_VERSION="$(sed -n '1{s/[[:space:]]*$//;p;q;}' "$PLUMOS_ROOT/VERSION" 2>/dev/null)"
+[ "$CURRENT_VERSION" = "$TARGET_VERSION" ] || exit 0
+
+MARKER="$STATE_ROOT/post-update-orderly-reboot-$TARGET_VERSION.done"
+[ ! -e "$MARKER" ] || exit 0
+
+mkdir -p "$PLUMOS_RUNTIME_ROOT" 2>/dev/null || true
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  exit 0
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT INT TERM
+
+JOURNAL="$STATE_ROOT/runtime-transaction.json"
+PENDING="$STATE_ROOT/runtime-pending.json"
+elapsed=0
+while [ "$elapsed" -le "$WAIT_SECONDS" ]; do
+  if [ ! -e "$PENDING" ] && [ -f "$JOURNAL" ]; then
+    "$PYTHON_BIN" - "$JOURNAL" "$SOURCE_VERSION" "$TARGET_VERSION" <<'PY'
+import json
+import pathlib
+import sys
+
+path, source, target = sys.argv[1:]
+try:
+    journal = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError):
+    raise SystemExit(2)
+
+if journal.get("previous_version") != source or journal.get("version") != target:
+    raise SystemExit(3)
+if journal.get("status") != "healthy":
+    raise SystemExit(4)
+PY
+    journal_rc=$?
+    case "$journal_rc" in
+      0) break ;;
+      3)
+        log "skip reason=journal-version-mismatch source=$SOURCE_VERSION target=$TARGET_VERSION"
+        exit 0
+        ;;
+      *) ;;
+    esac
+  elif [ ! -e "$PENDING" ] && [ ! -e "$JOURNAL" ]; then
+    exit 0
+  fi
+
+  [ "$elapsed" -lt "$WAIT_SECONDS" ] || {
+    log "skip reason=health-timeout waited=${WAIT_SECONDS}s"
+    exit 0
+  }
+  sleep "$POLL_SECONDS"
+  elapsed=$((elapsed + POLL_SECONDS))
+done
+
+mkdir -p "$STATE_ROOT" || exit 1
+marker_tmp="$MARKER.tmp.$$"
+printf 'source_version=%s\ntarget_version=%s\ncompleted_at=%s\n' \
+  "$SOURCE_VERSION" "$TARGET_VERSION" \
+  "$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unknown)" > "$marker_tmp"
+mv "$marker_tmp" "$MARKER"
+sync
+log "reboot source=$SOURCE_VERSION target=$TARGET_VERSION reason=legacy-sysrq-display-recovery"
+"$SAFE_SHUTDOWN" --reboot --wait-sec 0 --no-hold-resume

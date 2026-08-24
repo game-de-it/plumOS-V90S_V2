@@ -21,6 +21,7 @@ pyxel_runtime_dir="${PLUMOS_V90S_PYXEL_RUNTIME_DIR:-output/pyxel-runtime/v90s}"
 portmaster_dir="${PLUMOS_V90S_PORTMASTER_DIR:-output/portmaster/v90s}"
 standalone_dir="${PLUMOS_V90S_STANDALONE_DIR:-output/standalone-emulators/v90s}"
 picoarch_dir="${PLUMOS_V90S_PICOARCH_DIR:-output/picoarch/v90s}"
+power_action_src="${PLUMOS_V90S_POWER_ACTION_SRC:-scripts/plumos-power-action-rootfs.sh}"
 retroarch_config_src="${PLUMOS_V90S_RETROARCH_CONFIG_SRC:-configs/retroarch/v90s-powervr-quicknes.cfg}"
 minimum_core_count="${PLUMOS_V90S_MIN_CORE_COUNT:-118}"
 plumos_license="${PLUMOS_V90S_LICENSE_FILE:-LICENSE}"
@@ -263,7 +264,6 @@ mkdir -p \
     "$out_dir/info" \
     "$out_dir/frontend" \
     "$out_dir/picoarch" \
-    "$out_dir/retroarch" \
     "$out_dir/standalone" \
     "$out_dir/config/retroarch" \
     "$out_dir/config/frontend" \
@@ -421,8 +421,16 @@ if require_or_note_missing "$retroarch_src" "retroarch"; then
             record_file "licenses/retroarch-assets-checksums.sha256" \
                 "retroarch-assets" "$retroarch_assets_checksums"
         fi
-        copy_tree "$retroarch_assets_src" "$out_dir/retroarch/assets"
-        record_mapped_tree "$retroarch_assets_src" "retroarch/assets" \
+        retroarch_assets_image="$out_dir/share/retroarch/retroarch-assets.squashfs"
+        command -v mksquashfs >/dev/null 2>&1 || {
+            printf 'error: mksquashfs is required for RetroArch menu assets\n' >&2
+            exit 1
+        }
+        mkdir -p "$(dirname "$retroarch_assets_image")"
+        mksquashfs "$retroarch_assets_src" "$retroarch_assets_image" \
+            -noappend -comp zstd -b 131072 -all-root -no-progress \
+            -mkfs-time 0 -all-time 0 >/dev/null
+        record_file "share/retroarch/retroarch-assets.squashfs" \
             "retroarch-assets" "$retroarch_assets_src"
     fi
 fi
@@ -521,6 +529,12 @@ if require_or_note_missing "$frontend_root/bin/plumos-frontend-launch" "frontend
         copy_file "$frontend_dir/frontend.manifest" "$out_dir/licenses/frontend-manifest.txt"
         record_file "licenses/frontend-manifest.txt" "frontend" "$frontend_dir/frontend.manifest"
     fi
+fi
+
+if require_or_note_missing "$power_action_src" "power-action"; then
+    copy_file "$power_action_src" "$out_dir/bin/plumos-power-action-v90s"
+    chmod 0755 "$out_dir/bin/plumos-power-action-v90s"
+    record_file "bin/plumos-power-action-v90s" "power-action" "$power_action_src"
 fi
 
 if require_or_note_missing "$retroarch_factory_src" "retroarch:factory-config"; then

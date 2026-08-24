@@ -63,6 +63,11 @@ computer; the updater does not require it.
 Buttons are disabled during the update. Do not press Reset, turn off power, or
 remove either SD card.
 
+When updating from v1.0.1 to v1.0.2, the V90S restarts one additional time to
+normalize the older reboot path. A temporary dark screen is expected between
+the two starts. Keep power connected and do not interrupt it until the final
+frontend appears.
+
 ## Recovery and Logs
 
 A Runtime Update keeps only the previous version in case it needs to go back.
