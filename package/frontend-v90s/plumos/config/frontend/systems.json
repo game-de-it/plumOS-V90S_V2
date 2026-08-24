@@ -20,7 +20,14 @@
           {"root": "sdcard", "path": "Images/nes"}
         ]
       },
-      "launch_profiles": ["retroarch:quicknes"],
+      "launch_profiles": [
+        "retroarch:quicknes",
+        "retroarch:fceumm",
+        "retroarch:nestopia",
+        "picoarch:quicknes",
+        "picoarch:fceumm",
+        "picoarch:nestopia"
+      ],
       "default_launch_profile": "retroarch:quicknes",
       "default_cpu_policy": "ondemand",
       "scraper": {
