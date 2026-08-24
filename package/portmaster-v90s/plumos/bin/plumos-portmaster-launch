@@ -5,6 +5,7 @@ PLUMOS_ROOT="${PLUMOS_ROOT:-/mnt/plumos}"
 RUN_ROOT="${PLUMOS_PORTMASTER_RUN_ROOT:-/run/plumos/portmaster}"
 APP_ROOT="${PLUMOS_PORTMASTER_APP_ROOT:-${PLUMOS_ROOT}/apps/portmaster}"
 PM_DIR="${APP_ROOT}/upstream/PortMaster"
+RESTART_FILE="${PM_DIR}/.pugwash-reboot"
 ADAPTER_DIR="${APP_ROOT}/adapter"
 STATE_ROOT="${PLUMOS_ROOT}/state/portmaster"
 LOG_FILE="${PLUMOS_ROOT}/Logs/apps/portmaster.log"
@@ -143,9 +144,43 @@ printf '\n[%s] launch version=%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
   "$(printf '%s' "$audio_status" | tr '\n' ' ')" >> "$LOG_FILE"
 
 sync
-python3 "${ADAPTER_DIR}/plumos_portmaster_bootstrap.py" "$@" >> "$LOG_FILE" 2>&1 &
-child_pid=$!
-printf '%s\n' "$child_pid" > "$PID_FILE"
-wait "$child_pid"
-rc=$?
-exit "$rc"
+
+# PortMaster.sh consumes a marker left by an interrupted restart before opening
+# the first GUI, then relaunches pugwash when a theme or release-channel change
+# creates a new marker. V90S invokes the plumOS Python bootstrap directly, so
+# preserve that upstream outer-launcher contract here.
+if [ -e "$RESTART_FILE" ]; then
+  printf '[%s] restart-marker=stale action=consume\n' \
+    "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$LOG_FILE"
+  rm -f "$RESTART_FILE" || exit 1
+fi
+
+restart_limit="${PLUMOS_PORTMASTER_RESTART_LIMIT:-8}"
+case "$restart_limit" in
+  ''|*[!0-9]*|0)
+    printf 'plumos-portmaster-launch: invalid restart limit: %s\n' \
+      "$restart_limit" >&2
+    exit 64
+    ;;
+esac
+restart_count=0
+
+while :; do
+  python3 "${ADAPTER_DIR}/plumos_portmaster_bootstrap.py" "$@" >> "$LOG_FILE" 2>&1 &
+  child_pid=$!
+  printf '%s\n' "$child_pid" > "$PID_FILE"
+  wait "$child_pid"
+  rc=$?
+
+  [ -e "$RESTART_FILE" ] || exit "$rc"
+  rm -f "$RESTART_FILE" || exit 1
+  restart_count=$((restart_count + 1))
+  printf '[%s] restart-marker=requested count=%s rc=%s\n' \
+    "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$restart_count" "$rc" \
+    >> "$LOG_FILE"
+  if [ "$restart_count" -ge "$restart_limit" ]; then
+    printf 'plumos-portmaster-launch: restart limit reached: %s\n' \
+      "$restart_limit" >&2
+    exit 75
+  fi
+done

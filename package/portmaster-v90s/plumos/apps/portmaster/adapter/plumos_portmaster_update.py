@@ -42,7 +42,7 @@ EXECUTABLE_FILES = (
     "PortMaster/gptokeyb",
     "PortMaster/gptokeyb2",
 )
-ADAPTER_VERSION = 11
+ADAPTER_VERSION = 12
 STALE_UPDATE_PREFIXES = (
     "portmaster-download-",
     "upstream.next.",
