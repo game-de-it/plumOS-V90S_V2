@@ -3,7 +3,7 @@
 This directory contains the validated, non-emulator build baseline consumed by
 `scripts/docker-build.sh release-image --version 1.0.2`.
 
-- component source commit: dd7f55b3a562ba65b338603cc3ec929cf6f7856c
+- component source commit: d210d73fdb92312d3d49909f211bc89c02d4192f
 - KNULLI commit: ac2ededdd3999443da4ba514dac22145d628f735
 - GE8300 commit: 3213ecb88a9e9c6813a7a6aafe78da1f055aa050
 
