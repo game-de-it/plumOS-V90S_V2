@@ -16,6 +16,7 @@ P2_SIZE_MIB=64
 P3_SEED_MIB=1664
 P3_TARGET_MIB=8192
 P3_MINIMUM_FREE_MIB=256
+MINIMUM_DISK_MIB=14336
 
 usage() {
     cat <<EOF
@@ -231,6 +232,7 @@ p4_name=userdata
 p4_label=PLUMOS
 p4_in_seed=no
 minimum_sd_gb=16
+minimum_disk_mib=$MINIMUM_DISK_MIB
 EOF
 printf '%s  %s\n' "$image_sha256" "$image_name" > "$out_dir/$image_name.sha256"
 

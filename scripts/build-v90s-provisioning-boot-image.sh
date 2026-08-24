@@ -121,6 +121,7 @@ init_sha256=$init_sha256
 cmdline=$cmdline
 p3_seed_mib=1664
 p3_target_mib=8192
+minimum_disk_mib=14336
 p4_first_boot=yes
 EOF
 printf '%s  %s\n' "$output_sha256" boot.img > "$out_dir/SHA256SUMS"

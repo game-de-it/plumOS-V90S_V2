@@ -62,6 +62,8 @@ pass "boot package fixed environment"
 verify_manifest_hash "$boot_image" "$boot_image_manifest" output_sha256
 grep -Fqx 'p3_seed_mib=1664' "$boot_image_manifest" ||
     fail "boot image manifest does not declare the 1664 MiB p3 seed"
+grep -Fqx 'minimum_disk_mib=14336' "$boot_image_manifest" ||
+    fail "boot image manifest does not declare the 14 GiB 16 GB-class floor"
 [ "$(wc -c < "$boot_image" | tr -d ' ')" -le $((64 * 1024 * 1024)) ] ||
     fail "boot image exceeds 64 MiB"
 boot_image_abs="$(realpath "$boot_image")"
@@ -119,6 +121,9 @@ grep -Fq 'show_progress error' "$tmp_dir/ramdisk/init" ||
     fail "initramfs recovery progress screen is missing"
 grep -Fq 'make_recovery_storage_safe' "$tmp_dir/ramdisk/init" ||
     fail "initramfs recovery does not quiesce p3/p4 before stopping"
+grep -Fq 'MINIMUM_DISK_MIB=14336' "$tmp_dir/ramdisk/init" &&
+    grep -Fq 'MINIMUM_DISK_SECTORS=$((MINIMUM_DISK_MIB * 2048))' "$tmp_dir/ramdisk/init" ||
+    fail "initramfs does not allow 16 GB-class cards down to 14 GiB"
 p3_start=2270208
 p3_target_sectors=$((8192 * 2048))
 p4_alignment_sectors=2048

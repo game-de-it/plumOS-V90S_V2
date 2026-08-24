@@ -279,7 +279,10 @@ from p1. Capacity units are exact: `1 GiB` means `1024 MiB` and the final p3 is
 `8192 MiB`. The compact release seed is about 2.64 GiB and contains only p1-p3.
 On the first V90S boot, the p2 initramfs relocates the backup GPT, expands p3,
 creates p4, formats it as FAT32, and installs the portable user-data tree. The
-minimum supported physical SD card is 16 GB. This process must be idempotent,
+minimum supported physical SD card is a marketed 16 GB card. Manufacturer and
+controller reserve differences are allowed down to 14 GiB (14,336 MiB) of
+reported capacity; this still leaves about 4.9 GiB for p4 after p3 reaches
+8,192 MiB. This process must be idempotent,
 resume safely after power loss, and never blindly format an existing p4 with
 unknown or user data. Before provisioning, a host sees only `PLUMBOOT`; after a
 successful V90S boot, Windows and macOS should mount only `PLUMBOOT` and

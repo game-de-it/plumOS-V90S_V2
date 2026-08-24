@@ -149,6 +149,25 @@ class ReleaseImageBuildTests(unittest.TestCase):
         self.assertIn("grep -Fq '  usb)'", preflight)
         self.assertIn("grep -Fq '0bda/1a2b/*'", preflight)
 
+    def test_sixteen_gb_card_capacity_has_manufacturer_margin(self) -> None:
+        init = (ROOT / "scripts/v90s-four-partition-init").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("MINIMUM_DISK_MIB=14336", init)
+        self.assertIn(
+            "MINIMUM_DISK_SECTORS=$((MINIMUM_DISK_MIB * 2048))",
+            init,
+        )
+        minimum_sectors = 14_336 * 2_048
+        observed_card_sectors = 30_535_680
+        self.assertGreaterEqual(observed_card_sectors, minimum_sectors)
+        p3_target_end = 2_270_208 + 8_192 * 2_048 - 1
+        p4_start = ((p3_target_end + 1 + 2_047) // 2_048) * 2_048
+        self.assertGreaterEqual(
+            minimum_sectors - p4_start,
+            4_900 * 2_048,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

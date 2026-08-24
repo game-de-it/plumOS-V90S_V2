@@ -19,7 +19,11 @@ P2_EXPECTED_START=$((P1_EXPECTED_START + P1_EXPECTED_SECTORS))
 P2_EXPECTED_SECTORS=$((64 * 2048))
 P3_EXPECTED_START=$((P2_EXPECTED_START + P2_EXPECTED_SECTORS))
 P3_SEED_SECTORS=$((1664 * 2048))
-MINIMUM_DISK_SECTORS=31250000
+# A marketed 16 GB card can expose less than 16,000,000,000 bytes depending
+# on its controller and reserved area. Accept 16 GB-class media down to 14 GiB
+# of reported capacity; that still leaves about 4.9 GiB for p4 after p3 grows.
+MINIMUM_DISK_MIB=14336
+MINIMUM_DISK_SECTORS=$((MINIMUM_DISK_MIB * 2048))
 TEST_BOOT_PARTITION="${PLUMOS_INITRAMFS_TEST_BOOT_PARTITION:-}"
 PROVISION_ONLY="${PLUMOS_INITRAMFS_PROVISION_ONLY:-0}"
 PROVISIONING=0
@@ -247,7 +251,7 @@ disk_name="${DISK#/dev/}"
 disk_sectors="$(cat "/sys/class/block/$disk_name/size" 2>/dev/null || echo 0)"
 case "$disk_sectors" in ''|*[!0-9]*) recovery "invalid disk size" ;; esac
 [ "$disk_sectors" -ge "$MINIMUM_DISK_SECTORS" ] ||
-    recovery "SD card is smaller than supported minimum sectors=$disk_sectors"
+    recovery "SD card is smaller than supported 16 GB-class minimum sectors=$disk_sectors required=$MINIMUM_DISK_SECTORS"
 
 p1_name="${P1#/dev/}"
 p2_name="${P2#/dev/}"

@@ -208,8 +208,11 @@ boot. It must not depend on frontend or emulator files from p3.
 ## First-Boot Provisioning Contract
 
 The compact release image contains only p1-p3. The minimum supported physical
-SD-card capacity is 16 GB. Provisioning runs from the p2 initramfs before p1,
-p3, or a system SquashFS is mounted for normal operation.
+SD card is marketed as 16 GB. Because reported capacity varies by manufacturer
+and controller reserve, the runtime gate accepts at least 14 GiB (14,336 MiB).
+That floor still leaves about 4.9 GiB for p4 after p3 grows to 8,192 MiB.
+Provisioning runs from the p2 initramfs before p1, p3, or a system SquashFS is
+mounted for normal operation.
 
 On every boot, the initramfs inspects the physical parent device and the actual
 GPT/filesystem geometry. A completion marker is advisory; geometry is the
@@ -217,7 +220,7 @@ source of truth. When provisioning is incomplete, the initramfs performs or
 resumes these operations in order:
 
 1. Resolve the physical SD device without assuming it is `mmcblk0` and verify
-   that it is at least 16 GB.
+   that a 16 GB-class card reports at least 14 GiB.
 2. Validate the expected p1-p3 identities, starts, sizes, and seed-image
    manifest. Stop in recovery if an unexpected layout could contain user data.
 3. Relocate the backup GPT header and table from the end of the seed image to
@@ -686,6 +689,7 @@ p3_seed_mib=1664
 p3_target_mib=8192
 p3_minimum_free_mib=256
 minimum_sd_gb=16
+minimum_disk_mib=14336
 ```
 
 Assembly must fail if the complete Android boot image exceeds p2, both signed
