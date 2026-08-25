@@ -161,3 +161,5 @@ artifacts/release-inputs/*
 !artifacts/release-inputs/v90s-1.0.0/**
 !artifacts/release-inputs/v90s-1.0.2/
 !artifacts/release-inputs/v90s-1.0.2/**
+!artifacts/release-inputs/v90s-1.0.3/
+!artifacts/release-inputs/v90s-1.0.3/**
