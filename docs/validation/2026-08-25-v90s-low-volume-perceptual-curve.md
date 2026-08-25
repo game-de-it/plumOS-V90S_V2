@@ -74,5 +74,6 @@ were preserved.
 - complete 5,773-entry checksum scan: only mutable
   `config/system/settings.json` differs, as expected
 
-Physical listening acceptance across the 20 speaker steps is pending user
-confirmation.
+The user physically tested the internal speaker after the bounded deployment
+and confirmed that the volume changes across the 20-step range felt natural.
+This closes the physical listening acceptance for the v1.0.4 release input.
