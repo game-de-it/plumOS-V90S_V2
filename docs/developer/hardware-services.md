@@ -47,6 +47,12 @@ device. Launchers prepare the route and export the generated ALSA configuration.
 Direct `hw:0,0` is diagnostic-only. Applications bypassing ALSA require a
 specific integration layer.
 
+The logical ioplug pointer uses bounded physical PCM ring occupancy,
+`buffer_size - snd_pcm_avail_update()`. USB Audio `snd_pcm_delay()` can include
+URB/FIFO frames beyond the ALSA ring. Treating that raw value as logical
+occupancy makes RetroArch alternate between overfilling and blocking the
+stream, progressively lowering FPS.
+
 Global power-overlay cancel must resume paused clients and re-prepare the route;
 it must not leave standalone or PPSSPP audio silent. XRUN and suspend recovery
 are handled in the router without treating unrelated errors as recoverable

@@ -1075,9 +1075,13 @@ still a plumOS-managed route, not direct `hw:*` access.
   `default` and explicitly open `hw:*` remain detectable compatibility
   exceptions rather than a reason to add title-specific normal paths.
 - The ioplug must expose the currently selected physical PCM poll descriptors
-  and calculate its playback pointer from submitted frames minus physical
-  delay. An always-writable synthetic descriptor or a submitted-only pointer
-  lets an application fill one buffer and then leaves the codec in XRUN.
+  and calculate its playback pointer from submitted frames minus the bounded
+  physical-ring occupancy, `buffer_size - snd_pcm_avail_update()`. Raw USB
+  `snd_pcm_delay()` may include URB/FIFO frames beyond the ALSA ring; using it
+  as logical occupancy makes RetroArch repeatedly overfill and block, causing
+  FPS to fall over time. An always-writable synthetic descriptor or a
+  submitted-only pointer lets an application fill one buffer and then leaves
+  the codec in XRUN.
 - RetroArch, PicoArch, standalone emulators, and plumOS Music Player must run
   the helper before opening audio and must export the generated file through
   `ALSA_CONFIG_PATH` and the plugin directory through `ALSA_PLUGIN_DIR`.

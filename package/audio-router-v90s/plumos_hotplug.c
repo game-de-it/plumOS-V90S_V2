@@ -26,6 +26,7 @@ typedef struct {
     snd_pcm_t *physical;
     int physical_card;
     int physical_is_usb;
+    snd_pcm_uframes_t physical_buffer_size;
     snd_pcm_uframes_t submitted_ptr;
     int16_t *output_buffer;
     size_t output_capacity;
@@ -248,7 +249,8 @@ static int restore_active_internal_dac(const plumos_pcm_t *pcm)
     return apply_internal_dac_volume(INTERNAL_CARD);
 }
 
-static int configure_physical(snd_pcm_t *pcm, const snd_pcm_ioplug_t *io)
+static int configure_physical(snd_pcm_t *pcm, const snd_pcm_ioplug_t *io,
+                              snd_pcm_uframes_t *actual_buffer)
 {
     snd_pcm_hw_params_t *params;
     snd_pcm_sw_params_t *sw;
@@ -281,10 +283,13 @@ static int configure_physical(snd_pcm_t *pcm, const snd_pcm_ioplug_t *io)
         (err = snd_pcm_sw_params_set_start_threshold(pcm, sw, period)) < 0 ||
         (err = snd_pcm_sw_params(pcm, sw)) < 0)
         return err;
+    if (actual_buffer)
+        *actual_buffer = buffer;
     return snd_pcm_prepare(pcm);
 }
 
-static snd_pcm_t *open_physical(const snd_pcm_ioplug_t *io, int card)
+static snd_pcm_t *open_physical(const snd_pcm_ioplug_t *io, int card,
+                                snd_pcm_uframes_t *actual_buffer)
 {
     const plumos_pcm_t *owner = io->private_data;
     char name[32];
@@ -296,7 +301,7 @@ static snd_pcm_t *open_physical(const snd_pcm_ioplug_t *io, int card)
     err = snd_pcm_open(&pcm, name, SND_PCM_STREAM_PLAYBACK, mode);
     if (err < 0)
         return NULL;
-    err = configure_physical(pcm, io);
+    err = configure_physical(pcm, io, actual_buffer);
     if (err < 0) {
         snd_pcm_close(pcm);
         return NULL;
@@ -312,6 +317,7 @@ static int switch_route(plumos_pcm_t *pcm, int force)
 {
     snd_pcm_t *next;
     snd_pcm_t *old;
+    snd_pcm_uframes_t next_buffer_size = 0;
     int usb_card = find_usb_card();
     int target_card = usb_card >= 0 ? usb_card : INTERNAL_CARD;
     int target_is_usb = usb_card >= 0;
@@ -319,13 +325,13 @@ static int switch_route(plumos_pcm_t *pcm, int force)
     if (!force && pcm->physical && pcm->physical_card == target_card)
         return 0;
 
-    next = open_physical(&pcm->io, target_card);
+    next = open_physical(&pcm->io, target_card, &next_buffer_size);
     if (!next && target_is_usb) {
         target_card = INTERNAL_CARD;
         target_is_usb = 0;
         if (!force && pcm->physical && pcm->physical_card == target_card)
             return 0;
-        next = open_physical(&pcm->io, target_card);
+        next = open_physical(&pcm->io, target_card, &next_buffer_size);
     }
     if (!next)
         return -ENODEV;
@@ -334,6 +340,7 @@ static int switch_route(plumos_pcm_t *pcm, int force)
     pcm->physical = next;
     pcm->physical_card = target_card;
     pcm->physical_is_usb = target_is_usb;
+    pcm->physical_buffer_size = next_buffer_size;
     pcm->probe_countdown = USB_PROBE_INTERVAL;
     if (old) {
         snd_pcm_drop(old);
@@ -671,32 +678,48 @@ static int plumos_stop(snd_pcm_ioplug_t *io)
     return 0;
 }
 
+static int physical_queued_frames(plumos_pcm_t *pcm,
+                                  snd_pcm_sframes_t *queued)
+{
+    snd_pcm_sframes_t avail;
+    int recovered;
+
+    if (!pcm->physical || !pcm->physical_buffer_size)
+        return -ENODEV;
+    avail = snd_pcm_avail_update(pcm->physical);
+    if (avail < 0) {
+        recovered = recover_physical(pcm, (int)avail);
+        if (recovered < 0)
+            return recovered;
+        *queued = 0;
+        return 0;
+    }
+    if ((snd_pcm_uframes_t)avail > pcm->physical_buffer_size)
+        avail = (snd_pcm_sframes_t)pcm->physical_buffer_size;
+    *queued = (snd_pcm_sframes_t)pcm->physical_buffer_size - avail;
+    return 0;
+}
+
 static snd_pcm_sframes_t plumos_pointer(snd_pcm_ioplug_t *io)
 {
     plumos_pcm_t *pcm = io->private_data;
-    snd_pcm_sframes_t delay;
+    snd_pcm_sframes_t queued;
     int err;
 
     if (!pcm->physical || !io->buffer_size)
         return 0;
     resync_prepared_physical(pcm);
-    err = snd_pcm_delay(pcm->physical, &delay);
+    err = physical_queued_frames(pcm, &queued);
     if (err < 0) {
-        int recovered = recover_physical(pcm, err);
-        if (recovered < 0) {
-            debug_event(pcm, "pointer-error", recovered, err);
-            return recovered;
-        }
-        delay = 0;
+        debug_event(pcm, "pointer-error", err, 0);
+        return err;
     }
-    if (delay < 0)
-        delay = 0;
-    if ((snd_pcm_uframes_t)delay > io->buffer_size)
-        delay = (snd_pcm_sframes_t)io->buffer_size;
+    if ((snd_pcm_uframes_t)queued > io->buffer_size)
+        queued = (snd_pcm_sframes_t)io->buffer_size;
     err = (int)(
         (pcm->submitted_ptr + io->buffer_size -
-         (snd_pcm_uframes_t)delay) % io->buffer_size);
-    debug_event(pcm, "pointer", err, delay);
+         (snd_pcm_uframes_t)queued) % io->buffer_size);
+    debug_event(pcm, "pointer", err, queued);
     return err;
 }
 
@@ -732,13 +755,12 @@ static int plumos_delay(snd_pcm_ioplug_t *io, snd_pcm_sframes_t *delayp)
         return 0;
     }
     resync_prepared_physical(pcm);
-    err = snd_pcm_delay(pcm->physical, delayp);
-    if (err < 0) {
-        int recovered = recover_physical(pcm, err);
-        if (recovered < 0)
-            return recovered;
-        *delayp = 0;
-    }
+    err = physical_queued_frames(pcm, delayp);
+    if (err < 0)
+        return err;
+    if (io->buffer_size &&
+        (snd_pcm_uframes_t)*delayp > io->buffer_size)
+        *delayp = (snd_pcm_sframes_t)io->buffer_size;
     return 0;
 }
 

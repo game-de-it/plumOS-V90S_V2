@@ -38,6 +38,11 @@ raw値`1, 51, 102, 153, 204, 255`へ対応させます。level 1でもpanelを�
 routerは一般的なapp formatを受け、物理deviceへ変換します。launcherが経路を準備して生成ALSA
 設定をexportします。direct `hw:0,0`は診断専用です。ALSAを迂回するappには個別integrationが必要です。
 
+論理ioplug pointerは`buffer_size - snd_pcm_avail_update()`で求めた、範囲内の物理PCM
+ring occupancyを使います。USB Audioの`snd_pcm_delay()`はALSA ring外のURB/FIFO frameを
+含む場合があります。raw値を論理occupancyとして使うとRetroArchがstreamのoverfillとblockを
+繰り返し、FPSが徐々に低下します。
+
 global power overlayのcancelはpauseしたclientとaudio routeを再開し、standaloneやPPSSPPを無音の
 まま残してはいけません。XRUN・suspend recoveryはrouterで行い、無関係errorを回復可能underrunと
 誤認しません。
