@@ -1052,6 +1052,12 @@ still a plumOS-managed route, not direct `hw:*` access.
   leaving `HpSpeaker`, `Headphone`, and the physical PCM route enabled. Muting
   or disabling the hardware output stage during a synchronized stream stops
   codec DMA consumption and can stall an emulator behind `audio_sync`.
+- The logical software-volume range remains `0..12`, but its amplitude mapping
+  is perceptual rather than linear: `0,16,25,40,63,100,158,251,355,501,631,794,1000`
+  per thousand. Step 1 is therefore about -36 dB instead of the previous
+  -21.6 dB, steps 1 through 10 provide finer low-to-medium speaker control,
+  and step 12 remains exact unity gain. The same shared curve is applied before
+  both internal-mono and USB-stereo routing.
 - When a USB playback card is present, `plumos_output` selects it and preserves
   two-channel stereo.
 - `plumos-audio-output prepare` owns runtime detection and atomically writes

@@ -19,7 +19,20 @@
 #define USB_PROBE_INTERVAL 8
 #define VOLUME_MAX 12
 #define VOLUME_DEFAULT 8
+#define VOLUME_GAIN_DENOMINATOR 1000
 #define VOLUME_PROBE_INTERVAL 0
+
+/*
+ * Perceptual 12-step gain curve. The previous linear volume / 12 mapping made
+ * step 1 already 8.3% (-21.6 dB) and doubled the amplitude at step 2. Keep the
+ * logical 0..12 contract while giving the speaker useful low-volume steps.
+ * Values are linear amplitude x1000; step 12 remains bit-exact unity gain.
+ */
+static const uint16_t volume_gain[] = {
+    0, 16, 25, 40, 63, 100, 158, 251, 355, 501, 631, 794, 1000,
+};
+_Static_assert(sizeof(volume_gain) / sizeof(volume_gain[0]) == VOLUME_MAX + 1,
+               "volume gain table must cover every supported step");
 
 typedef struct {
     snd_pcm_ioplug_t io;
@@ -126,8 +139,8 @@ static int16_t apply_software_volume(int16_t sample, int volume)
     volume = clamp_volume(volume);
     if (volume == VOLUME_MAX)
         return sample;
-    scaled = (int32_t)sample * volume;
-    return (int16_t)(scaled / VOLUME_MAX);
+    scaled = (int32_t)sample * volume_gain[volume];
+    return (int16_t)(scaled / VOLUME_GAIN_DENOMINATOR);
 }
 
 static int card_has_usb_id(int card)

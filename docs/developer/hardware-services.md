@@ -42,6 +42,12 @@ selects the physical output:
 - hotplug: migrate an already-open stream between internal and USB output
   without restarting the game
 
+The logical 0..12 volume count is unchanged. Its amplitude curve is
+`0,16,25,40,63,100,158,251,355,501,631,794,1000` per thousand, giving about
+minus 36 dB at step 1, minus 4 dB at step 10, minus 2 dB at step 11, and unity
+gain at step 12. This replaces the former linear `step / 12` mapping so the low
+speaker range is usable without reducing maximum volume.
+
 The router accepts common application formats and converts to the physical
 device. Launchers prepare the route and export the generated ALSA configuration.
 Direct `hw:0,0` is diagnostic-only. Applications bypassing ALSA require a

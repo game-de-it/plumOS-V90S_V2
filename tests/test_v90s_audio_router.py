@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import math
+import re
 import unittest
 
 
@@ -46,6 +48,34 @@ class V90SAudioRouterTests(unittest.TestCase):
         self.assertNotIn("snd_pcm_delay", pointer)
         self.assertNotIn("snd_pcm_delay", delay)
         self.assertNotIn("snd_pcm_delay(", self.source)
+
+    def test_volume_curve_keeps_twelve_steps_with_finer_low_gain(self) -> None:
+        match = re.search(
+            r"static const uint16_t volume_gain\[\] = \{(.*?)\};",
+            self.source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        gains = [int(value) for value in re.findall(r"\d+", match.group(1))]
+        self.assertEqual(
+            gains,
+            [0, 16, 25, 40, 63, 100, 158, 251, 355, 501, 631, 794, 1000],
+        )
+        self.assertEqual(len(gains), 13)
+        self.assertEqual(gains[0], 0)
+        self.assertEqual(gains[-1], 1000)
+        self.assertTrue(all(a < b for a, b in zip(gains, gains[1:])))
+        self.assertLessEqual(gains[1], 20)
+        self.assertAlmostEqual(
+            20.0 * math.log10(gains[10] / 1000.0), -4.0, delta=0.1
+        )
+
+        apply_volume = self.function_body(
+            "static int16_t apply_software_volume", "static int card_has_usb_id"
+        )
+        self.assertIn("volume_gain[volume]", apply_volume)
+        self.assertIn("VOLUME_GAIN_DENOMINATOR", apply_volume)
+        self.assertIn("if (volume == VOLUME_MAX)", apply_volume)
 
 
 if __name__ == "__main__":

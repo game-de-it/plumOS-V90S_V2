@@ -35,6 +35,12 @@ raw値`1, 51, 102, 153, 204, 255`へ対応させます。level 1でもpanelを�
 - USB DAC: stereoを維持し、対応format・rateをnegotiate
 - hotplug: gameを再起動せず、open済みstreamを内蔵とUSB出力間で移行
 
+logical volumeの0..12段階は変更しません。振幅カーブを千分率の
+`0,16,25,40,63,100,158,251,355,501,631,794,1000`とし、step 1は約-36 dB、
+step 10は約-4 dB、step 11は約-2 dB、step 12は等倍になります。従来の線形
+`step / 12`を置き換えることで、最大音量を下げずにspeakerの低音量域を細かく
+調整できます。
+
 routerは一般的なapp formatを受け、物理deviceへ変換します。launcherが経路を準備して生成ALSA
 設定をexportします。direct `hw:0,0`は診断専用です。ALSAを迂回するappには個別integrationが必要です。
 
