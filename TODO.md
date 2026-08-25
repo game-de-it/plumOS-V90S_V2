@@ -19,7 +19,7 @@ Build plumOS V90S as a V90S-specific distribution:
   ROM/BIOS/media/import/export layer lives on p4 FAT32 at `/mnt/plumos-user`.
 - [x] Normal updates are copied from Windows or macOS to p4 `PLUMOS/updates` and
   are transactionally applied to p3 or the inactive p1 System slot.
-- [x] Global volume uses 12 software-gain steps, with immediate tmpfs updates and
+- [x] Global volume uses 20 perceptual software-gain steps, with immediate tmpfs updates and
   delayed persistence so physical-key feedback does not wait for mixer probes
   or FAT32 writes.
 
@@ -708,7 +708,7 @@ Build plumOS V90S as a V90S-specific distribution:
   `BTN_MODE` in addition to Select/Start, while the tested `Select+R2`
   sequence did not switch the D-pad away from `ABS_HAT0X/Y`.
 - [x] Add and live-validate the boot-persistent V90S hardware-key service:
-  physical Volume +/- changes the global 0..12 volume, while Select+Volume +/-
+  physical Volume +/- changes the global 0..20 volume, while Select+Volume +/-
   changes the V90S display-enhance luminance. Keep the daemon independent of
   FE/emulator lifetime, rediscover evdev nodes by device name, debounce
   persistent setting writes, fix the validated internal codec DAC gain at

@@ -49,7 +49,7 @@ class V90SAudioRouterTests(unittest.TestCase):
         self.assertNotIn("snd_pcm_delay", delay)
         self.assertNotIn("snd_pcm_delay(", self.source)
 
-    def test_volume_curve_keeps_twelve_steps_with_finer_low_gain(self) -> None:
+    def test_volume_curve_has_twenty_perceptual_steps(self) -> None:
         match = re.search(
             r"static const uint16_t volume_gain\[\] = \{(.*?)\};",
             self.source,
@@ -59,15 +59,18 @@ class V90SAudioRouterTests(unittest.TestCase):
         gains = [int(value) for value in re.findall(r"\d+", match.group(1))]
         self.assertEqual(
             gains,
-            [0, 16, 25, 40, 63, 100, 158, 251, 355, 501, 631, 794, 1000],
+            [
+                0, 16, 20, 25, 30, 38, 47, 59, 73, 91, 113,
+                140, 175, 217, 270, 336, 418, 520, 646, 804, 1000,
+            ],
         )
-        self.assertEqual(len(gains), 13)
+        self.assertEqual(len(gains), 21)
         self.assertEqual(gains[0], 0)
         self.assertEqual(gains[-1], 1000)
         self.assertTrue(all(a < b for a, b in zip(gains, gains[1:])))
         self.assertLessEqual(gains[1], 20)
         self.assertAlmostEqual(
-            20.0 * math.log10(gains[10] / 1000.0), -4.0, delta=0.1
+            20.0 * math.log10(gains[10] / 1000.0), -18.9, delta=0.1
         )
 
         apply_volume = self.function_body(

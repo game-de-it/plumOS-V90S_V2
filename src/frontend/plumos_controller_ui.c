@@ -34,8 +34,8 @@
 #define PLUMOS_MALI_SETTING_FLASH_MARKER "@{F:"
 #endif
 
-#define PLUMOS_VOLUME_MAX 12
-#define PLUMOS_VOLUME_DEFAULT 8
+#define PLUMOS_VOLUME_MAX 20
+#define PLUMOS_VOLUME_DEFAULT 15
 
 static volatile sig_atomic_t g_terminate_requested = 0;
 

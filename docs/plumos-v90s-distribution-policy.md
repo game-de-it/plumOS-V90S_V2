@@ -1045,19 +1045,19 @@ still a plumOS-managed route, not direct `hw:*` access.
   validated without distortion at maximum software volume. The vendor PCM
   prepare path resets this control to 160, so the plumOS ioplug must restore
   170 after each successful physical `snd_pcm_prepare()`. User volume remains
-  the shared 0..12 software gain and USB-DAC output does not use this card-0
+  the shared 0..20 software gain and USB-DAC output does not use this card-0
   control. Physical-key changes update tmpfs immediately; persistent settings
   are written only after the input becomes idle.
 - Software volume zero must emit silence through the shared software gain while
   leaving `HpSpeaker`, `Headphone`, and the physical PCM route enabled. Muting
   or disabling the hardware output stage during a synchronized stream stops
   codec DMA consumption and can stall an emulator behind `audio_sync`.
-- The logical software-volume range remains `0..12`, but its amplitude mapping
-  is perceptual rather than linear: `0,16,25,40,63,100,158,251,355,501,631,794,1000`
-  per thousand. Step 1 is therefore about -36 dB instead of the previous
-  -21.6 dB, steps 1 through 10 provide finer low-to-medium speaker control,
-  and step 12 remains exact unity gain. The same shared curve is applied before
-  both internal-mono and USB-stereo routing.
+- The logical software-volume range is `0..20`, with the perceptual amplitude
+  mapping `0,16,20,25,30,38,47,59,73,91,113,140,175,217,270,336,418,520,646,804,1000`
+  per thousand. Step 1 is about -36 dB, non-zero steps are approximately
+  1.9 dB apart, and step 20 remains exact unity gain. A persisted 12-step value
+  without a current scale marker is migrated once to the closest perceptual
+  level. The same curve is applied before internal-mono and USB-stereo routing.
 - When a USB playback card is present, `plumos_output` selects it and preserves
   two-channel stereo.
 - `plumos-audio-output prepare` owns runtime detection and atomically writes

@@ -8,8 +8,11 @@ RUNTIME_STATE="${PLUMOS_VOLUME_RUNTIME_STATE:-/run/plumos/volume/current}"
 HEADPHONE_MAX="${PLUMOS_V90S_HEADPHONE_VOLUME_MAX:-7}"
 DAC_VOLUME="${PLUMOS_V90S_DAC_VOLUME:-170}"
 AMIXER_CARD="${PLUMOS_V90S_AMIXER_CARD:-0}"
-VOLUME_MAX=12
-VOLUME_DEFAULT=8
+VOLUME_MAX=20
+VOLUME_DEFAULT=15
+VOLUME_SCALE=20
+LEGACY_VOLUME_MAX=12
+LEGACY_VOLUME_DEFAULT=8
 
 mkdir -p "${LOG%/*}" "${RUNTIME_STATE%/*}" 2>/dev/null || true
 
@@ -27,10 +30,10 @@ AMIXER="${PLUMOS_AMIXER:-$(find_cmd /usr/bin/amixer /bin/amixer /sbin/amixer 2>/
 
 usage() {
   cat <<USAGE
-Usage: plumos-volume-control init|apply [0..12]|up|down|step +/-N|get|status
+Usage: plumos-volume-control init|apply [0..20]|up|down|step +/-N|get|status
        plumos-volume-control runtime-up|runtime-down|runtime-step +/-N|persist-runtime
 
-Keeps the validated V90S internal DAC gain fixed and publishes the 0..12
+Keeps the validated V90S internal DAC gain fixed and publishes the 0..20
 software-volume state consumed by the plumOS ALSA hotplug plugin.
 USAGE
 }
@@ -63,6 +66,32 @@ read_volume() {
     value="$(sed -n 's/.*"volume"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$SYSTEM_SETTINGS" 2>/dev/null | head -n 1)"
   fi
   normalize_volume "${value:-$VOLUME_DEFAULT}" || printf '%s\n' "$VOLUME_DEFAULT"
+}
+
+read_volume_scale() {
+  value=""
+  if [ -r "$SYSTEM_SETTINGS" ]; then
+    value="$(sed -n 's/.*"volume_steps"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$SYSTEM_SETTINGS" 2>/dev/null | head -n 1)"
+  fi
+  printf '%s\n' "$value"
+}
+
+legacy_volume_to_current() {
+  case "${1:-$LEGACY_VOLUME_DEFAULT}" in
+    0) printf '0\n' ;;
+    1) printf '1\n' ;;
+    2) printf '3\n' ;;
+    3) printf '5\n' ;;
+    4) printf '7\n' ;;
+    5) printf '9\n' ;;
+    6) printf '12\n' ;;
+    7) printf '14\n' ;;
+    8) printf '15\n' ;;
+    9) printf '17\n' ;;
+    10) printf '18\n' ;;
+    11) printf '19\n' ;;
+    *) printf '20\n' ;;
+  esac
 }
 
 read_runtime_volume() {
@@ -170,20 +199,59 @@ write_volume_setting() {
   tmp="$SYSTEM_SETTINGS.tmp.$$"
 
   if [ -r "$SYSTEM_SETTINGS" ] && grep -q '"volume"[[:space:]]*:' "$SYSTEM_SETTINGS" 2>/dev/null; then
-    sed 's/"volume"[[:space:]]*:[[:space:]]*[0-9][0-9]*/"volume": '"$volume"'/' \
-      "$SYSTEM_SETTINGS" >"$tmp" || {
+    if grep -q '"volume_steps"[[:space:]]*:' "$SYSTEM_SETTINGS" 2>/dev/null; then
+      sed \
+        -e 's/"volume_steps"[[:space:]]*:[[:space:]]*[0-9][0-9]*/"volume_steps": '"$VOLUME_SCALE"'/' \
+        -e 's/"volume"[[:space:]]*:[[:space:]]*[0-9][0-9]*/"volume": '"$volume"'/' \
+        "$SYSTEM_SETTINGS" >"$tmp"
+    else
+      sed \
+        -e '/"volume"[[:space:]]*:/i\
+  "volume_steps": 20,' \
+        -e 's/"volume"[[:space:]]*:[[:space:]]*[0-9][0-9]*/"volume": '"$volume"'/' \
+        "$SYSTEM_SETTINGS" >"$tmp"
+    fi
+    if [ "$?" -ne 0 ]; then
         rm -f "$tmp"
         return 1
-      }
+    fi
   else
     cat >"$tmp" <<EOF
 {
   "version": 1,
+  "volume_steps": $VOLUME_SCALE,
   "volume": $volume
 }
 EOF
   fi
   mv "$tmp" "$SYSTEM_SETTINGS"
+}
+
+ensure_current_volume_scale() {
+  scale="$(read_volume_scale)"
+  [ "$scale" = "$VOLUME_SCALE" ] && return 0
+
+  saved=""
+  if [ -r "$SYSTEM_SETTINGS" ]; then
+    saved="$(sed -n 's/.*"volume"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$SYSTEM_SETTINGS" 2>/dev/null | head -n 1)"
+  fi
+  case "$saved" in
+    ""|*[!0-9]*) saved="$LEGACY_VOLUME_DEFAULT" ;;
+  esac
+  [ "$saved" -gt "$LEGACY_VOLUME_MAX" ] && saved="$LEGACY_VOLUME_MAX"
+  migrated="$(legacy_volume_to_current "$saved")"
+  write_volume_setting "$migrated" || return 1
+
+  if [ -r "$RUNTIME_STATE" ]; then
+    runtime="$(sed -n '1s/^\([0-9][0-9]*\).*$/\1/p' "$RUNTIME_STATE" 2>/dev/null | head -n 1)"
+    case "$runtime" in
+      ""|*[!0-9]*) runtime="$saved" ;;
+    esac
+    [ "$runtime" -gt "$LEGACY_VOLUME_MAX" ] && runtime="$LEGACY_VOLUME_MAX"
+    write_runtime_volume_state "$(legacy_volume_to_current "$runtime")" || return 1
+  fi
+  printf 'migrated_volume_scale=%s->%s saved=%s\n' \
+    "${scale:-12}" "$VOLUME_SCALE" "$migrated" >"$LOG"
 }
 
 change_volume() {
@@ -208,16 +276,20 @@ change_runtime_volume() {
 cmd="${1:-}"
 case "$cmd" in
   init)
+    ensure_current_volume_scale || exit 1
     init_backend
     ;;
   apply)
+    ensure_current_volume_scale || exit 1
     shift || true
     apply_volume "$@"
     ;;
   up)
+    ensure_current_volume_scale || exit 1
     change_volume 1
     ;;
   down)
+    ensure_current_volume_scale || exit 1
     change_volume -1
     ;;
   step)
@@ -225,12 +297,15 @@ case "$cmd" in
       usage >&2
       exit 2
     }
+    ensure_current_volume_scale || exit 1
     change_volume "$2"
     ;;
   runtime-up)
+    ensure_current_volume_scale || exit 1
     change_runtime_volume 1
     ;;
   runtime-down)
+    ensure_current_volume_scale || exit 1
     change_runtime_volume -1
     ;;
   runtime-step)
@@ -238,17 +313,21 @@ case "$cmd" in
       usage >&2
       exit 2
     }
+    ensure_current_volume_scale || exit 1
     change_runtime_volume "$2"
     ;;
   persist-runtime)
+    ensure_current_volume_scale || exit 1
     volume="$(read_runtime_volume)"
     write_volume_setting "$volume" || exit 1
     write_runtime_volume_state "$volume"
     ;;
   get)
+    ensure_current_volume_scale || exit 1
     read_volume
     ;;
   status)
+    ensure_current_volume_scale || exit 1
     if backend_available; then
       printf 'backend=v90s-stock-mixer\n'
       printf 'volume=%s\n' "$(read_runtime_volume)"

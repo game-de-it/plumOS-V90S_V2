@@ -30,16 +30,15 @@ raw値`1, 51, 102, 153, 204, 255`へ対応させます。level 1でもpanelを�
 通常clientはALSA `default`または`plumos_output` aliasを開きます。生成設定は
 `/run/plumos/audio/`にあり、AArch64 ioplug routerが物理出力を選びます。
 
-- 内蔵codec: 左右をmono mixし、共有0..12 software gainを適用し、card 0の`DAC volume`を
+- 内蔵codec: 左右をmono mixし、共有0..20 software gainを適用し、card 0の`DAC volume`を
   `170,170`へ固定
 - USB DAC: stereoを維持し、対応format・rateをnegotiate
 - hotplug: gameを再起動せず、open済みstreamを内蔵とUSB出力間で移行
 
-logical volumeの0..12段階は変更しません。振幅カーブを千分率の
-`0,16,25,40,63,100,158,251,355,501,631,794,1000`とし、step 1は約-36 dB、
-step 10は約-4 dB、step 11は約-2 dB、step 12は等倍になります。従来の線形
-`step / 12`を置き換えることで、最大音量を下げずにspeakerの低音量域を細かく
-調整できます。
+logical volumeは`0..20`です。振幅カーブを千分率の
+`0,16,20,25,30,38,47,59,73,91,113,140,175,217,270,336,418,520,646,804,1000`
+とし、step 1は約-36 dB、以降の非ゼロ段階は約1.9 dB間隔、step 20は等倍です。
+`volume_steps: 20` markerがない旧12段設定は、最も近い体感音量へ一度だけ移行します。
 
 routerは一般的なapp formatを受け、物理deviceへ変換します。launcherが経路を準備して生成ALSA
 設定をexportします。direct `hw:0,0`は診断専用です。ALSAを迂回するappには個別integrationが必要です。
@@ -62,7 +61,7 @@ function、volume、power keyを正規化します。
 global hardware-key serviceはFE、RA、PicoArch、standalone、Apps、PortMasterを通して常駐し、
 次を所有します。
 
-- volume key: 12段software volumeと書き込み回数を抑えた永続化
+- volume key: 20段software volumeと書き込み回数を抑えた永続化
 - SELECT + volume: backendがある場合の画面brightness
 - power key: global power menu
 - 対応launcherのsystem-wide emergency quit policy

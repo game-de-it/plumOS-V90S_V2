@@ -17,19 +17,19 @@
 #define INTERNAL_DAC_VOLUME 170
 #define MAX_CARD_INDEX 15
 #define USB_PROBE_INTERVAL 8
-#define VOLUME_MAX 12
-#define VOLUME_DEFAULT 8
+#define VOLUME_MAX 20
+#define VOLUME_DEFAULT 15
 #define VOLUME_GAIN_DENOMINATOR 1000
 #define VOLUME_PROBE_INTERVAL 0
 
 /*
- * Perceptual 12-step gain curve. The previous linear volume / 12 mapping made
- * step 1 already 8.3% (-21.6 dB) and doubled the amplitude at step 2. Keep the
- * logical 0..12 contract while giving the speaker useful low-volume steps.
- * Values are linear amplitude x1000; step 12 remains bit-exact unity gain.
+ * Perceptual 20-step gain curve. Step 1 remains at 1.6% (-35.9 dB), while the
+ * remaining range advances in approximately 1.9 dB increments. Values are
+ * linear amplitude x1000; step 20 remains bit-exact unity gain.
  */
 static const uint16_t volume_gain[] = {
-    0, 16, 25, 40, 63, 100, 158, 251, 355, 501, 631, 794, 1000,
+    0,   16,  20,  25,  30,  38,  47,  59,  73,  91, 113,
+    140, 175, 217, 270, 336, 418, 520, 646, 804, 1000,
 };
 _Static_assert(sizeof(volume_gain) / sizeof(volume_gain[0]) == VOLUME_MAX + 1,
                "volume gain table must cover every supported step");

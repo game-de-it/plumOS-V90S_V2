@@ -23,8 +23,8 @@
 #define PERSIST_DELAY_MS 750
 #define PORTMASTER_EXIT_HOLD_MS 1000
 #define POWER_MENU_DEBOUNCE_MS 800
-#define VOLUME_MAX 12
-#define VOLUME_DEFAULT 8
+#define VOLUME_MAX 20
+#define VOLUME_DEFAULT 15
 
 struct input_source {
     const char *name;

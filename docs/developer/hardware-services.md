@@ -36,17 +36,18 @@ All normal clients open ALSA `default` or the `plumos_output` alias. The generat
 configuration lives under `/run/plumos/audio/` and the AArch64 ioplug router
 selects the physical output:
 
-- internal codec: mix left and right into mono, apply the shared 0..12 software
+- internal codec: mix left and right into mono, apply the shared 0..20 software
   gain, keep card 0 `DAC volume` at `170,170`
 - USB DAC: preserve stereo and negotiate supported formats/rates
 - hotplug: migrate an already-open stream between internal and USB output
   without restarting the game
 
-The logical 0..12 volume count is unchanged. Its amplitude curve is
-`0,16,25,40,63,100,158,251,355,501,631,794,1000` per thousand, giving about
-minus 36 dB at step 1, minus 4 dB at step 10, minus 2 dB at step 11, and unity
-gain at step 12. This replaces the former linear `step / 12` mapping so the low
-speaker range is usable without reducing maximum volume.
+The logical volume range is `0..20`. Its amplitude curve is
+`0,16,20,25,30,38,47,59,73,91,113,140,175,217,270,336,418,520,646,804,1000`
+per thousand, giving about minus 36 dB at step 1 and approximately 1.9 dB
+between subsequent non-zero steps. Step 20 is unity gain. Settings without the
+`volume_steps: 20` marker are migrated once from the former 12-step scale to
+the closest perceptual level.
 
 The router accepts common application formats and converts to the physical
 device. Launchers prepare the route and export the generated ALSA configuration.
@@ -73,7 +74,7 @@ D-pad, ABXY, shoulders, L2/R2, SELECT, START, function, volume, and power keys.
 The global hardware-key service remains active across FE, RA, PicoArch,
 standalone emulators, Apps, and PortMaster. It owns:
 
-- volume keys: 12-step software volume with coalesced persistent writes
+- volume keys: 20-step software volume with coalesced persistent writes
 - SELECT + volume: display brightness action where a backend exists
 - power key: global power menu
 - system-wide emergency quit policy used by supported launchers

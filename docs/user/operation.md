@@ -11,7 +11,7 @@
 | START | Open the START menu |
 | SELECT | Choose how to launch the game |
 | Power button | Open the power menu |
-| Volume - / + | Change system volume through 12 steps |
+| Volume - / + | Change system volume through 20 steps |
 | SELECT + Volume - / + | Change display brightness when supported |
 
 Button shortcuts can differ between emulators. Check the emulator's menu for

@@ -1,66 +1,78 @@
-# V90S low-volume perceptual curve (2026-08-25)
+# V90S 20-step low-volume perceptual curve (2026-08-25)
 
 ## Problem
 
-The logical system-volume range was already limited to 12 steps, but the ALSA
-router mapped each step linearly as `step / 12`. Step 1 therefore emitted 8.3%
-amplitude (about -21.6 dB), and moving from step 1 to step 2 doubled the sample
-amplitude. A user report identified the minimum internal-speaker setting as
-still too loud.
+The first 12-step perceptual curve made the minimum speaker volume suitably
+quiet, but its upper steps were still large enough to make fine adjustment
+difficult. The range therefore changes to 20 logical steps while retaining the
+same minimum and maximum gain.
 
 ## Change
 
-The logical and persistent `0..12` contract is unchanged. The audio router now
-uses the following shared perceptual amplitude curve before internal-mono or
-USB-stereo routing:
+The logical and persistent range is now `0..20`. The audio router applies this
+curve before internal-mono or USB-stereo routing:
 
 | Step | Gain per thousand | Amplitude | Approx. dB |
 |---:|---:|---:|---:|
 | 0 | 0 | mute | -inf |
 | 1 | 16 | 1.6% | -35.9 |
-| 2 | 25 | 2.5% | -32.0 |
-| 3 | 40 | 4.0% | -28.0 |
-| 4 | 63 | 6.3% | -24.0 |
-| 5 | 100 | 10.0% | -20.0 |
-| 6 | 158 | 15.8% | -16.0 |
-| 7 | 251 | 25.1% | -12.0 |
-| 8 | 355 | 35.5% | -9.0 |
-| 9 | 501 | 50.1% | -6.0 |
-| 10 | 631 | 63.1% | -4.0 |
-| 11 | 794 | 79.4% | -2.0 |
-| 12 | 1000 | 100% | 0.0 |
+| 2 | 20 | 2.0% | -34.0 |
+| 3 | 25 | 2.5% | -32.0 |
+| 4 | 30 | 3.0% | -30.5 |
+| 5 | 38 | 3.8% | -28.4 |
+| 6 | 47 | 4.7% | -26.6 |
+| 7 | 59 | 5.9% | -24.6 |
+| 8 | 73 | 7.3% | -22.7 |
+| 9 | 91 | 9.1% | -20.8 |
+| 10 | 113 | 11.3% | -18.9 |
+| 11 | 140 | 14.0% | -17.1 |
+| 12 | 175 | 17.5% | -15.1 |
+| 13 | 217 | 21.7% | -13.3 |
+| 14 | 270 | 27.0% | -11.4 |
+| 15 | 336 | 33.6% | -9.5 |
+| 16 | 418 | 41.8% | -7.6 |
+| 17 | 520 | 52.0% | -5.7 |
+| 18 | 646 | 64.6% | -3.8 |
+| 19 | 804 | 80.4% | -1.9 |
+| 20 | 1000 | 100% | 0.0 |
 
-Step 1 is 14.3 dB lower than before. Step 12 retains the bit-exact unity-gain
-fast path, so maximum volume and its validated fixed internal DAC value remain
-unchanged. Volume zero still emits software silence without disabling the
-physical PCM path.
+Step 1 remains 1.6%, step 20 retains the bit-exact unity-gain fast path, and
+volume zero continues to emit software silence without disabling the physical
+PCM path.
 
-## Host validation
+## Compatibility migration
 
-- complete unit suite: 70 PASS
-- AArch64 audio-router build: PASS
-- compile-time gain-table size assertion: PASS
-- logical limits, monotonicity, exact table, step-10 target, and unity bypass
-  tests: PASS
-- built plugin SHA-256:
-  `3ea2bf52cc549a17cf9d60aed2534b3275e4fa2189f485afe650b5dd68aea469`
+The settings schema records `volume_steps: 20`. When that marker is absent,
+the volume helper treats the saved value as the former 12-step scale and maps
+values `0..12` to `0,1,3,5,7,9,12,14,15,17,18,19,20`. The runtime tmpfs value
+is migrated the same way when present. Adding the marker and replacing the
+volume are atomic and preserve unrelated system settings. Subsequent helper
+calls are idempotent and do not remap a 20-step value again.
 
-## Bounded live deployment
+## Validation status
 
-The test device was at Runtime v1.0.3 with both runtime and saved volume set to
-1. Only the audio-router plugin was replaced. The device's existing
-`manifest.json` had exactly the plugin entry updated, and
-`checksums.sha256` had exactly the plugin and manifest entries updated.
-Component metadata and license files were unchanged.
+- exact 21-entry curve, limits, monotonicity, and unity bypass: host test PASS
+- all former 12-step values and their one-time mappings: host test PASS
+- runtime-value migration and persistence: host test PASS
+- existing 20-step marker idempotency and both limits: host test PASS
+- complete host suite: 73 PASS
+- AArch64 frontend and audio-router builds: PASS
+- v1.0.3 strict app-layer assembly and license audit: PASS
 
-- staged plugin, manifest, and checksum SHA-256 verification: PASS
-- user `config/system/settings.json` SHA preserved: PASS
-- runtime and saved volume 1 preserved: PASS
-- installed plugin SHA-256 matches host: PASS
-- frontend framebuffer process and draw-ready marker after restart: PASS
-- complete 5,773-entry app-layer checksum scan: only the intentionally mutable
-  `config/system/settings.json` differs
+The bounded live deployment changed six managed payload files plus the app-layer
+manifest. `config/system/settings.json` was not staged or replaced. On service
+restart, the device migrated saved/runtime volume `10/12` to `18/20`; a semantic
+comparison showed that only `volume: 10 -> 18` and the new `volume_steps: 20`
+marker changed. Wi-Fi, brightness, display correction, language, and timezone
+were preserved.
 
-Physical listening acceptance for speaker steps 1 through 10 is pending user
-confirmation. USB-DAC low-volume behavior should also be sampled because the
-logical gain curve is intentionally shared across both routes.
+- staged and installed payload hashes: PASS
+- app-layer manifest and checksum metadata: PASS
+- runtime step test `18 -> 17 -> 18`: PASS
+- volume backend: fixed DAC `170,170`, runtime/saved value `18`: PASS
+- hardware-key daemon and framebuffer frontend restarted: PASS
+- complete 5,773-entry checksum scan: only mutable
+  `config/system/settings.json` differs, as expected
+
+Physical listening acceptance across the 20 speaker steps is pending user
+confirmation.
